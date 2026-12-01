@@ -70,35 +70,37 @@ export function PracticeAreasTab({ lawyer }) {
   }
   return (
     <div>
-      <ul className="lp-practice-list">
+      <SectionH2>주요 업무분야</SectionH2>
+      <ul className="lp-practice-grid">
         {lawyer.practiceAreas.map((area) => (
-          <li key={area} className="lp-practice-item">{area}</li>
+          <li key={area} className="lp-practice-card">{area}</li>
         ))}
       </ul>
       <style>{`
-        .lp-practice-list {
+        .lp-practice-grid {
           list-style: none; padding: 0; margin: 0;
-          display: flex; flex-direction: column; gap: 0;
+          display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
         }
-        .lp-practice-item {
-          padding: 16px 20px;
-          font-size: 15px; color: var(--lp-ink); font-weight: 500;
-          letter-spacing: -0.01em;
-          border-bottom: 1px solid var(--lp-line);
-          transition: color 0.15s, background 0.15s;
+        .lp-practice-card {
+          padding: 20px 12px; text-align: center;
+          border: 1px solid var(--lp-line); border-radius: 6px;
+          font-size: 14.5px; color: var(--lp-ink); background: var(--lp-surface);
+          font-weight: 500; letter-spacing: -0.01em;
+          transition: border-color 0.15s, color 0.15s, transform 0.15s;
         }
-        .lp-practice-item:first-child {
-          border-top: 1px solid var(--lp-line);
-        }
-        .lp-practice-item:hover {
-          color: var(--lp-accent);
-          background: rgba(26,58,107,0.03);
+        .lp-practice-card:hover {
+          border-color: var(--lp-accent); color: var(--lp-accent);
+          transform: translateY(-1px);
         }
         @media (min-width: 640px) {
-          .lp-practice-item { padding: 18px 24px; font-size: 16px; }
+          .lp-practice-grid { gap: 12px; }
+          .lp-practice-card { padding: 24px 16px; font-size: 16px; }
         }
         @media (min-width: 768px) {
-          .lp-practice-item { padding: 20px 28px; font-size: 16.5px; }
+          .lp-practice-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (min-width: 1024px) {
+          .lp-practice-grid { grid-template-columns: repeat(4, 1fr); }
         }
       `}</style>
       <SharedStyles />
