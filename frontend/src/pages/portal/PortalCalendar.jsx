@@ -39,6 +39,23 @@ export default function PortalCalendar() {
   const [formEndsAt, setFormEndsAt] = useState("");
   const [formIsAllDay, setFormIsAllDay] = useState(false);
   const [formColor, setFormColor] = useState("#0ea5e9");
+  const [formLocation, setFormLocation] = useState("");
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareMembers, setShareMembers] = useState([]);
+  const [selectedShareIds, setSelectedShareIds] = useState([]);
+  const [sharePhone, setSharePhone] = useState("");
+  const [sharePhoneName, setSharePhoneName] = useState("");
+  const [shareTab, setShareTab] = useState("internal");
+  const [sharingSending, setShareSending] = useState(false);
+  const [sharePendingEvent, setSharePendingEvent] = useState(null);
+
+  // 일정 참석자 공유 (작성 중 선택)
+  const [formAttendeeIds, setFormAttendeeIds] = useState([]);
+  const [formDeptIds, setFormDeptIds] = useState([]);
+  const [calMembers, setCalMembers] = useState([]);
+  const [calDepts, setCalDepts] = useState([]);
+  const [calUserRole, setCalUserRole] = useState(null);
+  const [showAttendeePanel, setShowAttendeePanel] = useState(false);
 
   const colorPalette = [
     { value: "#0ea5e9", label: "스카이" },
@@ -73,6 +90,19 @@ export default function PortalCalendar() {
       if (cancelled) return;
       setEvents(evRes.data?.data || []);
       setGoogleConnected(Boolean(meRes.data?.user?.googleConnected));
+      const role = meRes.data?.user?.role;
+      setCalUserRole(role || null);
+      if (role) {
+        Promise.all([
+          portalApi.get("/internal/lawyers"),
+          portalApi.get("/internal/departments"),
+        ]).then(([lRes, dRes]) => {
+          if (!cancelled) {
+            setCalMembers(lRes.data || []);
+            setCalDepts(dRes.data || []);
+          }
+        }).catch(() => {});
+      }
     }).catch(() => {
       if (!cancelled) setEvents([]);
     }).finally(() => {
@@ -211,8 +241,12 @@ export default function PortalCalendar() {
     setFormDescription("");
     setFormStartsAt(formatDateForInput(date, "09:00"));
     setFormEndsAt(formatDateForInput(date, "18:00"));
+    setFormAttendeeIds([]);
+    setFormDeptIds([]);
+    setShowAttendeePanel(false);
     setFormIsAllDay(false);
     setFormColor("#0ea5e9");
+    setFormLocation("");
     setFormAutoSync(false);
     setShowModal(true);
   };
@@ -228,6 +262,7 @@ export default function PortalCalendar() {
     setFormEndsAt(fmt(event.endsAt || event.startsAt));
     setFormIsAllDay(event.isAllDay === 1);
     setFormColor(event.color || "#0ea5e9");
+    setFormLocation(event.location || "");
     setShowModal(true);
   };
 
@@ -242,6 +277,7 @@ export default function PortalCalendar() {
       endsAt: formEndsAt || formStartsAt,
       isAllDay: formIsAllDay ? 1 : 0,
       color: formColor,
+      location: formLocation || null,
     };
     try {
       if (isEditing && selectedEvent) {
@@ -250,9 +286,16 @@ export default function PortalCalendar() {
       } else {
         const createRes = await portalApi.post("/events", payload);
         showToast("새 일정이 등록되었습니다");
-        if (formAutoSync && googleConnected && createRes.data?.data?.id) {
+        const newEventId = createRes.data?.data?.id;
+        if ((formAttendeeIds.length > 0 || formDeptIds.length > 0) && newEventId) {
           try {
-            await portalApi.post(`/google/sync-event/${createRes.data.data.id}`);
+            await portalApi.post(`/events/${newEventId}/share`, { userIds: formAttendeeIds, departmentIds: formDeptIds });
+            if (formAttendeeIds.length > 0 || formDeptIds.length > 0) showToast("참석자에게 공유되었습니다", "success");
+          } catch { showToast("참석자 공유에 실패했습니다", "error"); }
+        }
+        if (formAutoSync && googleConnected && newEventId) {
+          try {
+            await portalApi.post(`/google/sync-event/${newEventId}`);
             showToast("구글 캘린더에도 추가되었습니다", "success");
           } catch { showToast("구글 캘린더 추가에 실패했습니다", "error"); }
         }
@@ -264,7 +307,53 @@ export default function PortalCalendar() {
     }
   };
 
-  const handleDeleteEvent = async () => {
+  const handleOpenShare = async (event) => {
+    setSharePendingEvent(event || null);
+    setSelectedShareIds([]);
+    setSharePhone("");
+    setSharePhoneName("");
+    setShareTab("internal");
+    setShowShareModal(true);
+    if (shareMembers.length === 0) {
+      try {
+        const res = await portalApi.get("/members");
+        setShareMembers((res.data || []).filter(m => m.userId !== res.myId));
+      } catch { showToast("구성원 목록을 불러오지 못했습니다", "error"); }
+    }
+  };
+
+  const handleShareInternal = async () => {
+    if (!selectedShareIds.length) return showToast("공유할 구성원을 선택해주세요");
+    if (!sharePendingEvent?.id) return showToast("일정을 먼저 저장해주세요");
+    setShareSending(true);
+    try {
+      const res = await portalApi.post(`/events/${sharePendingEvent.id}/share`, { userIds: selectedShareIds });
+      showToast(`${res.data?.shared ?? 0}명에게 일정이 공유되었습니다`);
+      setShowShareModal(false);
+    } catch (e) { showToast(e.message || "공유에 실패했습니다", "error"); }
+    finally { setShareSending(false); }
+  };
+
+  const handleShareSms = async () => {
+    if (!sharePhone.trim()) return showToast("전화번호를 입력해주세요");
+    if (!sharePendingEvent) return showToast("일정 정보가 없습니다");
+    const ev = sharePendingEvent;
+    const dt = ev.isAllDay ? ev.startsAt?.substring(0,10) :
+      new Date(ev.startsAt).toLocaleString("ko-KR", { year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit" });
+    const msg = `[하이로법률사무소] 일정 안내\n제목: ${ev.title}\n일시: ${dt}${ev.location ? "\n장소: "+ev.location : ""}${ev.description ? "\n"+ev.description : ""}`;
+    setShareSending(true);
+    try {
+      await portalApi.post("/sms/send", {
+        recipients: [{ name: sharePhoneName || "수신자", contact: sharePhone.trim() }],
+        content: msg,
+      });
+      showToast("문자가 발송되었습니다");
+      setSharePhone(""); setSharePhoneName("");
+    } catch (e) { showToast(e.message || "발송 실패", "error"); }
+    finally { setShareSending(false); }
+  };
+
+    const handleDeleteEvent = async () => {
     if (!selectedEvent) return;
     if (!window.confirm("이 일정을 삭제하시겠습니까?")) return;
     try {
@@ -276,6 +365,11 @@ export default function PortalCalendar() {
       showToast("일정 삭제에 실패했습니다", "error");
     }
   };
+
+  const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+  const MINUTES = ["00","05","10","15","20","25","30","35","40","45","50","55"];
+  const selTime = { border: "none", outline: "none", fontSize: 13, color: "#334155", background: "#f1f5f9", borderRadius: 7, padding: "5px 7px", cursor: "pointer", fontFamily: "inherit", appearance: "auto" };
+  const roundMin = (raw) => { const n = parseInt(raw || "0", 10); return String(Math.min(55, Math.round(n / 5) * 5)).padStart(2, "0"); };
 
   const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -486,119 +580,370 @@ export default function PortalCalendar() {
       )}
 
 
-      {/* 모달 */}
+      {/* 일정 드로어 */}
       {showModal && (
-        <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(15,23,42,0.3)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(4px)" }}>
-          <form onSubmit={handleSaveEvent} style={{ background: "#fff", borderRadius: 12, width: "100%", maxWidth: 460, padding: 24, boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)", maxHeight: "90vh", overflowY: "auto" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, color: "#0f172a", margin: 0 }}>
-                {selectedEvent?.isCourtDate ? "법정 일정 상세" : (isEditing ? "일정 수정 / 상세" : "새 일정 등록")}
-              </h3>
-              <button type="button" onClick={() => setShowModal(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8" }}>
+        <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "stretch" }}
+          onClick={() => setShowModal(false)}>
+          <div style={{ flex: 1, background: "rgba(15,23,42,0.25)", backdropFilter: "blur(2px)" }} />
+          <form onSubmit={handleSaveEvent} onClick={e => e.stopPropagation()}
+            style={{ width: 480, maxWidth: "100vw", display: "flex", flexDirection: "column", background: "#fff", boxShadow: "-8px 0 40px rgba(15,23,42,0.14)" }}>
+
+            {/* 드로어 헤더 */}
+            <div style={{ padding: "16px 20px", borderBottom: "1px solid #e2e8f0", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>
+                {selectedEvent?.isCourtDate ? "법정 일정 상세" : (isEditing ? "일정 수정" : "새 일정 등록")}
+              </span>
+              <button type="button" onClick={() => setShowModal(false)}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8", display: "flex", padding: 4, borderRadius: 6 }}>
                 <X size={18} />
               </button>
             </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label style={labelStyle}>일정 제목</label>
-              <input type="text" placeholder="제목을 입력해 주세요" value={formTitle} onChange={e => setFormTitle(e.target.value)} style={fieldStyle} disabled={selectedEvent?.isCourtDate} required />
+            {/* 제목 */}
+            <div style={{ padding: "18px 20px 14px", borderBottom: "1px solid #e2e8f0", flexShrink: 0 }}>
+              <input type="text" placeholder="제목을 입력하세요"
+                value={formTitle} onChange={e => setFormTitle(e.target.value)}
+                disabled={selectedEvent?.isCourtDate} required
+                style={{ width: "100%", border: "none", outline: "none", fontSize: 20, fontWeight: 700, color: "#0f172a", background: "transparent", boxSizing: "border-box", caretColor: "#0ea5e9" }} />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
-              <div>
-                <label style={labelStyle}>시작 시간</label>
-                <input type={formIsAllDay ? "date" : "datetime-local"} value={formStartsAt} onChange={e => setFormStartsAt(e.target.value)} style={fieldStyle} disabled={selectedEvent?.isCourtDate} required />
+            {/* 폼 본문 */}
+            <div style={{ flex: 1, overflowY: "auto" }}>
+
+              {/* 날짜/시간 행 */}
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 16, padding: "14px 20px", borderBottom: "1px solid #f1f5f9" }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 6 }}>
+                  <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+                  {/* 시작 */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", width: 26, flexShrink: 0 }}>시작</span>
+                    <input type="date"
+                      value={formStartsAt.substring(0, 10)}
+                      onChange={e => setFormStartsAt(
+                        formIsAllDay ? e.target.value : `${e.target.value}T${formStartsAt.includes("T") ? formStartsAt.substring(11, 16) : "09:00"}`
+                      )}
+                      disabled={selectedEvent?.isCourtDate} required
+                      style={{ border: "none", outline: "none", fontSize: 13, color: "#334155", background: "#f1f5f9", borderRadius: 7, padding: "6px 10px", cursor: "pointer", fontFamily: "inherit" }} />
+                    {!formIsAllDay && (
+                      <>
+                        <select
+                          value={formStartsAt.includes("T") ? formStartsAt.substring(11, 13) : "09"}
+                          onChange={e => setFormStartsAt(`${formStartsAt.substring(0, 10)}T${e.target.value}:${formStartsAt.includes("T") ? formStartsAt.substring(14, 16) : "00"}`)}
+                          disabled={selectedEvent?.isCourtDate}
+                          style={selTime}>
+                          {HOURS.map(h => <option key={h} value={h}>{h}시</option>)}
+                        </select>
+                        <select
+                          value={roundMin(formStartsAt.includes("T") ? formStartsAt.substring(14, 16) : "00")}
+                          onChange={e => setFormStartsAt(`${formStartsAt.substring(0, 10)}T${formStartsAt.includes("T") ? formStartsAt.substring(11, 13) : "09"}:${e.target.value}`)}
+                          disabled={selectedEvent?.isCourtDate}
+                          style={selTime}>
+                          {MINUTES.map(m => <option key={m} value={m}>{m}분</option>)}
+                        </select>
+                      </>
+                    )}
+                  </div>
+                  {/* 종료 */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", width: 26, flexShrink: 0 }}>종료</span>
+                    <input type="date"
+                      value={(formEndsAt || formStartsAt).substring(0, 10)}
+                      onChange={e => setFormEndsAt(
+                        formIsAllDay ? e.target.value : `${e.target.value}T${formEndsAt.includes("T") ? formEndsAt.substring(11, 16) : "18:00"}`
+                      )}
+                      disabled={selectedEvent?.isCourtDate}
+                      style={{ border: "none", outline: "none", fontSize: 13, color: "#334155", background: "#f1f5f9", borderRadius: 7, padding: "6px 10px", cursor: "pointer", fontFamily: "inherit" }} />
+                    {!formIsAllDay && (
+                      <>
+                        <select
+                          value={(formEndsAt || formStartsAt).includes("T") ? (formEndsAt || formStartsAt).substring(11, 13) : "18"}
+                          onChange={e => setFormEndsAt(`${formEndsAt.substring(0, 10)}T${e.target.value}:${formEndsAt.includes("T") ? formEndsAt.substring(14, 16) : "00"}`)}
+                          disabled={selectedEvent?.isCourtDate}
+                          style={selTime}>
+                          {HOURS.map(h => <option key={h} value={h}>{h}시</option>)}
+                        </select>
+                        <select
+                          value={roundMin(formEndsAt.includes("T") ? formEndsAt.substring(14, 16) : "00")}
+                          onChange={e => setFormEndsAt(`${formEndsAt.substring(0, 10)}T${formEndsAt.includes("T") ? formEndsAt.substring(11, 13) : "18"}:${e.target.value}`)}
+                          disabled={selectedEvent?.isCourtDate}
+                          style={selTime}>
+                          {MINUTES.map(m => <option key={m} value={m}>{m}분</option>)}
+                        </select>
+                      </>
+                    )}
+                  </div>
+                  {/* 하루 종일 */}
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 2, fontSize: 12, color: "#64748b", cursor: selectedEvent?.isCourtDate ? "default" : "pointer" }}>
+                    <input type="checkbox" checked={formIsAllDay} disabled={selectedEvent?.isCourtDate}
+                      onChange={e => {
+                        setFormIsAllDay(e.target.checked);
+                        if (e.target.checked) {
+                          setFormStartsAt(prev => prev.substring(0, 10));
+                          setFormEndsAt(prev => prev.substring(0, 10));
+                        } else {
+                          setFormStartsAt(prev => `${prev.substring(0, 10)}T09:00`);
+                          setFormEndsAt(prev => `${prev.substring(0, 10)}T18:00`);
+                        }
+                      }} />
+                    하루 종일
+                  </label>
+                </div>
               </div>
-              <div>
-                <label style={labelStyle}>종료 시간</label>
-                <input type={formIsAllDay ? "date" : "datetime-local"} value={formEndsAt} onChange={e => setFormEndsAt(e.target.value)} style={fieldStyle} disabled={selectedEvent?.isCourtDate} required />
+
+              {/* 색상 행 */}
+              <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 20px", borderBottom: "1px solid #f1f5f9" }}>
+                <div style={{ width: 17, height: 17, borderRadius: "50%", background: formColor, flexShrink: 0, border: "2px solid rgba(0,0,0,0.08)", boxShadow: "0 1px 3px rgba(0,0,0,0.12)" }} />
+                <div style={{ display: "flex", gap: 8 }}>
+                  {colorPalette.map(c => (
+                    <button key={c.value} type="button"
+                      onClick={() => !selectedEvent?.isCourtDate && setFormColor(c.value)}
+                      disabled={selectedEvent?.isCourtDate}
+                      title={c.label}
+                      style={{ width: 22, height: 22, borderRadius: "50%", background: c.value, border: `2px solid ${formColor === c.value ? "#0f172a" : "transparent"}`, cursor: selectedEvent?.isCourtDate ? "default" : "pointer", transition: "border-color 0.15s", flexShrink: 0 }} />
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#475569", cursor: selectedEvent?.isCourtDate ? "default" : "pointer" }}>
-                <input type="checkbox" checked={formIsAllDay} disabled={selectedEvent?.isCourtDate}
-                  onChange={e => {
-                    setFormIsAllDay(e.target.checked);
-                    if (e.target.checked) {
-                      setFormStartsAt(prev => prev.substring(0, 10));
-                      setFormEndsAt(prev => prev.substring(0, 10));
-                    } else {
-                      setFormStartsAt(prev => `${prev.substring(0, 10)}T09:00`);
-                      setFormEndsAt(prev => `${prev.substring(0, 10)}T18:00`);
-                    }
-                  }} />
-                하루 종일 (시간 미지정)
-              </label>
-            </div>
+              {/* 장소/회의실 행 */}
+              {!selectedEvent?.isCourtDate && (
+                <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 20px", borderBottom: "1px solid #f1f5f9" }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <input type="text" placeholder="회의실 또는 장소" value={formLocation}
+                    onChange={e => setFormLocation(e.target.value)}
+                    style={{ flex: 1, border: "none", outline: "none", fontSize: 13, color: "#334155", background: "transparent", fontFamily: "inherit" }} />
+                </div>
+              )}
 
-            <div style={{ marginBottom: 16 }}>
-              <label style={labelStyle}>일정 색상</label>
-              <div style={{ display: "flex", gap: 8 }}>
-                {colorPalette.map(c => (
-                  <button key={c.value} type="button" onClick={() => !selectedEvent?.isCourtDate && setFormColor(c.value)}
-                    style={{ width: 24, height: 24, borderRadius: "50%", background: c.value, border: formColor === c.value ? "2px solid #0f172a" : "none", boxShadow: "0 1px 3px rgba(0,0,0,0.1)", cursor: selectedEvent?.isCourtDate ? "default" : "pointer" }}
-                    title={c.label} disabled={selectedEvent?.isCourtDate} />
-                ))}
+              {/* 메모/설명 행 */}
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 16, padding: "12px 20px", borderBottom: "1px solid #f1f5f9" }}>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 3 }}>
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
+                <textarea placeholder="메모를 입력하세요" value={formDescription}
+                  onChange={e => setFormDescription(e.target.value)}
+                  disabled={selectedEvent?.isCourtDate}
+                  style={{ flex: 1, border: "none", outline: "none", fontSize: 13, color: "#334155", background: "transparent", resize: "none", minHeight: 72, lineHeight: 1.7, fontFamily: "inherit" }} />
               </div>
-            </div>
 
-            <div style={{ marginBottom: 20 }}>
-              <label style={labelStyle}>상세 설명</label>
-              <textarea placeholder="일정 상세 내용을 적어주세요 (장소, 준비물 등)" value={formDescription} onChange={e => setFormDescription(e.target.value)} style={{ ...fieldStyle, height: 80, resize: "vertical" }} disabled={selectedEvent?.isCourtDate} />
-            </div>
+              {/* 참석자 / 공유 행 — 내부 구성원 전용 */}
+              {!selectedEvent?.isCourtDate && calUserRole && calMembers.length > 0 && (
+                <div style={{ padding: "10px 20px", borderBottom: "1px solid #f1f5f9" }}>
+                  <button type="button" onClick={() => setShowAttendeePanel(p => !p)} style={{
+                    display: "flex", alignItems: "center", gap: 10, background: "none", border: "none", cursor: "pointer", padding: 0, width: "100%",
+                  }}>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={formAttendeeIds.length > 0 || formDeptIds.length > 0 ? "#0ea5e9" : "#94a3b8"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                    <span style={{ fontSize: 13, color: formAttendeeIds.length > 0 || formDeptIds.length > 0 ? "#0ea5e9" : "#475569" }}>
+                      참석자 공유
+                      {(formAttendeeIds.length > 0 || formDeptIds.length > 0) && (
+                        <span style={{ marginLeft: 6, fontSize: 11, color: "#0ea5e9", fontWeight: 600 }}>
+                          ({formAttendeeIds.length}명{formDeptIds.length > 0 ? ` + 부서 ${formDeptIds.length}개` : ""})
+                        </span>
+                      )}
+                    </span>
+                    <span style={{ marginLeft: "auto", fontSize: 12, color: "#94a3b8" }}>{showAttendeePanel ? "▲" : "▼"}</span>
+                  </button>
 
-            {/* 구글 캘린더 섹션 */}
-            {!selectedEvent?.isCourtDate && (
-              <div style={{ marginBottom: 16, padding: 12, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: 12, color: "#64748b", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
-                  <img src="https://www.google.com/favicon.ico" alt="G" width={12} height={12} />
-                  구글 캘린더
-                  {(selectedEvent?.googleEventId || selectedEvent?.google_event_id) && (
-                    <span style={{ fontSize: 11, color: "#16a34a", background: "#dcfce7", borderRadius: 4, padding: "1px 6px" }}>동기화됨</span>
+                  {showAttendeePanel && (
+                    <div style={{ marginTop: 10 }}>
+                      {/* 구성원 선택 */}
+                      <div style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", letterSpacing: 0.5, marginBottom: 6 }}>구성원</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+                        {calMembers.map(m => {
+                          const sel = formAttendeeIds.includes(m.id);
+                          return (
+                            <button key={m.id} type="button" onClick={() => setFormAttendeeIds(prev =>
+                              prev.includes(m.id) ? prev.filter(id => id !== m.id) : [...prev, m.id]
+                            )} style={{
+                              padding: "4px 10px", fontSize: 12, borderRadius: 16, cursor: "pointer",
+                              border: sel ? "2px solid #0ea5e9" : "1px solid #e2e8f0",
+                              background: sel ? "#e0f9ff" : "#f8fafc",
+                              color: sel ? "#0284c7" : "#374151", fontWeight: sel ? 600 : 400,
+                            }}>
+                              {m.name}{m.position && <span style={{ fontSize: 10, color: "#6b7280", marginLeft: 3 }}>{m.position}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* 부서 선택 */}
+                      {calDepts.length > 0 && (
+                        <>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: "#94a3b8", letterSpacing: 0.5, marginBottom: 6 }}>부서 전체 공유</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                            {calDepts.map(d => {
+                              const sel = formDeptIds.includes(d.id);
+                              return (
+                                <button key={d.id} type="button" onClick={() => setFormDeptIds(prev =>
+                                  prev.includes(d.id) ? prev.filter(id => id !== d.id) : [...prev, d.id]
+                                )} style={{
+                                  padding: "4px 10px", fontSize: 12, borderRadius: 16, cursor: "pointer",
+                                  border: sel ? "2px solid #7c3aed" : "1px solid #e2e8f0",
+                                  background: sel ? "#f5f3ff" : "#f8fafc",
+                                  color: sel ? "#7c3aed" : "#374151", fontWeight: sel ? 600 : 400,
+                                }}>
+                                  🏢 {d.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
-                {googleConnected ? (
-                  isEditing && selectedEvent ? (
-                    <button type="button" onClick={() => handleSyncEvent(selectedEvent)} disabled={syncingEventId === selectedEvent.id}
-                      style={{ padding: "7px 14px", fontSize: 13, fontWeight: 500, color: "#1a73e8", background: "#e8f0fe", border: "1px solid #c5d8f7", borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, opacity: syncingEventId === selectedEvent.id ? 0.6 : 1 }}>
-                      <img src="https://www.google.com/favicon.ico" alt="G" width={14} height={14} />
-                      {syncingEventId === selectedEvent.id ? "추가 중..." : (selectedEvent?.googleEventId || selectedEvent?.google_event_id) ? "구글 캘린더 다시 동기화" : "구글 캘린더에 추가"}
-                    </button>
-                  ) : (
-                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#374151", cursor: "pointer" }}>
-                      <input type="checkbox" checked={formAutoSync} onChange={e => setFormAutoSync(e.target.checked)} />
-                      저장 후 구글 캘린더에 추가
-                    </label>
-                  )
-                ) : (
-                  <div style={{ fontSize: 12, color: "#94a3b8" }}>
-                    구글 캘린더와 연동하면 이 일정을 구글 캘린더에 추가할 수 있습니다.
-                    <button type="button" onClick={handleGoogleConnect} style={{ marginLeft: 8, color: "#1a73e8", background: "none", border: "none", cursor: "pointer", fontSize: 12, padding: 0 }}>연동하기 →</button>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
 
-            <div style={{ display: "flex", justifyContent: (isEditing && !selectedEvent?.isCourtDate) ? "space-between" : "flex-end", gap: 8 }}>
+              {/* 일정 공유 (기존 — 저장 후 개별 공유) */}
+              {!selectedEvent?.isCourtDate && !calUserRole && (
+                <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 20px", borderBottom: "1px solid #f1f5f9" }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                  <button type="button"
+                    onClick={() => handleOpenShare(selectedEvent || { title: formTitle, startsAt: formStartsAt, endsAt: formEndsAt, isAllDay: formIsAllDay, location: formLocation, description: formDescription, id: null })}
+                    style={{ fontSize: 13, color: "#475569", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "none" }}>
+                    일정 공유
+                  </button>
+                </div>
+              )}
+
+              {/* 구글 캘린더 행 */}
+              {!selectedEvent?.isCourtDate && (
+                <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 20px" }}>
+                  <img src="https://www.google.com/favicon.ico" alt="G" width={16} height={16} style={{ flexShrink: 0, borderRadius: 2 }} />
+                  <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
+                    {googleConnected ? (
+                      isEditing && selectedEvent ? (
+                        <button type="button" onClick={() => handleSyncEvent(selectedEvent)}
+                          disabled={syncingEventId === selectedEvent.id}
+                          style={{ fontSize: 13, color: "#1a73e8", background: "none", border: "none", cursor: "pointer", padding: 0, opacity: syncingEventId === selectedEvent.id ? 0.6 : 1 }}>
+                          {syncingEventId === selectedEvent.id ? "추가 중..." : (selectedEvent?.googleEventId || selectedEvent?.google_event_id) ? "다시 동기화" : "구글 캘린더에 추가"}
+                        </button>
+                      ) : (
+                        <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: "#374151", cursor: "pointer" }}>
+                          <input type="checkbox" checked={formAutoSync} onChange={e => setFormAutoSync(e.target.checked)} />
+                          저장 후 구글 캘린더에 추가
+                        </label>
+                      )
+                    ) : (
+                      <button type="button" onClick={handleShowIcal}
+                        style={{ fontSize: 13, color: "#1a73e8", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+                        캘린더 구독 URL 보기 →
+                      </button>
+                    )}
+                    {(selectedEvent?.googleEventId || selectedEvent?.google_event_id) && (
+                      <span style={{ fontSize: 11, color: "#16a34a", background: "#dcfce7", borderRadius: 4, padding: "1px 6px", marginLeft: "auto" }}>동기화됨</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            {/* 드로어 푸터 */}
+            <div style={{ padding: "14px 20px", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: (isEditing && !selectedEvent?.isCourtDate) ? "space-between" : "flex-end", alignItems: "center", gap: 8, flexShrink: 0, background: "#fafbfc" }}>
               {isEditing && !selectedEvent?.isCourtDate && (
-                <button type="button" onClick={handleDeleteEvent} style={{ background: "#fff", color: "#ef4444", border: "1px solid #fee2e2", borderRadius: 6, padding: "8px 14px", fontSize: 13, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
-                  <Trash2 size={14} />
-                  삭제
+                <button type="button" onClick={handleDeleteEvent}
+                  style={{ background: "#fff", color: "#ef4444", border: "1px solid #fecaca", borderRadius: 8, padding: "8px 14px", fontSize: 13, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
+                  <Trash2 size={14} /> 삭제
                 </button>
               )}
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" onClick={() => setShowModal(false)} style={{ background: "#fff", color: "#475569", border: "1px solid #cbd5e1", borderRadius: 6, padding: "8px 14px", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>
+                <button type="button" onClick={() => setShowModal(false)}
+                  style={{ background: "#fff", color: "#475569", border: "1px solid #e2e8f0", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>
                   {selectedEvent?.isCourtDate ? "닫기" : "취소"}
                 </button>
                 {!selectedEvent?.isCourtDate && (
-                  <button type="submit" style={{ background: "#0ea5e9", color: "#fff", border: "none", borderRadius: 6, padding: "8px 16px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-                    {isEditing ? "수정 완료" : "등록"}
+                  <button type="submit"
+                    style={{ background: "#0ea5e9", color: "#fff", border: "none", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+                    {isEditing ? "수정 완료" : "저장"}
                   </button>
                 )}
               </div>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* 일정 공유 모달 */}
+      {showShareModal && (
+        <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(15,23,42,0.45)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(4px)" }}>
+          <div style={{ background: "#fff", borderRadius: 14, width: "100%", maxWidth: 460, padding: "24px", boxShadow: "0 20px 40px rgba(0,0,0,0.18)", maxHeight: "80vh", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <h3 style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", margin: 0 }}>📤 일정 공유</h3>
+              <button onClick={() => setShowShareModal(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", fontSize: 20 }}>✕</button>
+            </div>
+            {sharePendingEvent && (
+              <div style={{ padding: "8px 12px", background: "#f8fafc", borderRadius: 8, marginBottom: 14, fontSize: 12, color: "#334155", border: "1px solid #e2e8f0" }}>
+                <strong>{sharePendingEvent.title || "(제목 없음)"}</strong>
+                {sharePendingEvent.startsAt && <span style={{ marginLeft: 8, color: "#64748b" }}>{sharePendingEvent.startsAt?.substring(0,16).replace("T"," ")}</span>}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 0, marginBottom: 16, border: "1px solid #e2e8f0", borderRadius: 8, overflow: "hidden" }}>
+              {[["internal","👥 내부 구성원 공유"],["sms","📱 문자로 공유"]].map(([key,label]) => (
+                <button key={key} type="button" onClick={() => setShareTab(key)}
+                  style={{ flex: 1, padding: "9px 0", fontSize: 13, fontWeight: shareTab===key?700:400, background: shareTab===key?"#0ea5e9":"#fff", color: shareTab===key?"#fff":"#475569", border: "none", cursor: "pointer" }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ flex: 1, overflowY: "auto" }}>
+              {shareTab === "internal" ? (
+                <div>
+                  {!sharePendingEvent?.id && (
+                    <div style={{ marginBottom: 10, padding: "8px 12px", background: "#fff7ed", borderRadius: 8, fontSize: 12, color: "#c2410c", border: "1px solid #fed7aa" }}>
+                      ⚠ 일정을 먼저 저장한 후 공유할 수 있습니다.
+                    </div>
+                  )}
+                  {shareMembers.length === 0 ? (
+                    <div style={{ color: "#94a3b8", fontSize: 13, textAlign: "center", padding: 20 }}>구성원을 불러오는 중...</div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {shareMembers.map(m => (
+                        <label key={m.userId} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 8, border: "1px solid #e2e8f0", cursor: "pointer", background: selectedShareIds.includes(m.userId) ? "#eff6ff" : "#fff" }}>
+                          <input type="checkbox" checked={selectedShareIds.includes(m.userId)} onChange={e => setSelectedShareIds(prev => e.target.checked ? [...prev,m.userId] : prev.filter(id=>id!==m.userId))} />
+                          <span style={{ fontSize: 13, color: "#334155", fontWeight: 500 }}>{m.name || m.email}</span>
+                          {m.position && <span style={{ fontSize: 11, color: "#94a3b8" }}>{m.position}</span>}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <button onClick={handleShareInternal} disabled={sharingSending || !selectedShareIds.length || !sharePendingEvent?.id}
+                    style={{ marginTop: 14, width: "100%", padding: "10px 0", background: (!selectedShareIds.length || !sharePendingEvent?.id) ? "#cbd5e1" : "#0ea5e9", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+                    {sharingSending ? "공유 중..." : `${selectedShareIds.length}명에게 일정 공유`}
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={labelStyle}>이름 (선택)</label>
+                    <input type="text" placeholder="수신자 이름" value={sharePhoneName} onChange={e => setSharePhoneName(e.target.value)} style={fieldStyle} />
+                  </div>
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={labelStyle}>전화번호</label>
+                    <input type="tel" placeholder="010-0000-0000" value={sharePhone} onChange={e => setSharePhone(e.target.value)} style={fieldStyle} />
+                  </div>
+                  {sharePendingEvent && (
+                    <div style={{ marginBottom: 14, padding: "10px 12px", background: "#f8fafc", borderRadius: 8, fontSize: 12, color: "#475569", border: "1px solid #e2e8f0", whiteSpace: "pre-wrap" }}>
+                      <strong style={{ display: "block", marginBottom: 4, color: "#334155" }}>발송될 문자 미리보기</strong>
+                      {`[하이로법률사무소] 일정 안내\n제목: ${sharePendingEvent.title || ""}\n일시: ${sharePendingEvent.isAllDay ? (sharePendingEvent.startsAt||"").substring(0,10) : (sharePendingEvent.startsAt||"").substring(0,16).replace("T"," ")}${sharePendingEvent.location ? "\n장소: "+sharePendingEvent.location : ""}${sharePendingEvent.description ? "\n"+sharePendingEvent.description.substring(0,50) : ""}`}
+                    </div>
+                  )}
+                  <button onClick={handleShareSms} disabled={sharingSending || !sharePhone.trim()}
+                    style={{ width: "100%", padding: "10px 0", background: !sharePhone.trim() ? "#cbd5e1" : "#2563eb", color: "#fff", border: "none", borderRadius: 8, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+                    {sharingSending ? "발송 중..." : "문자 발송"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

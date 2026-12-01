@@ -63,6 +63,7 @@ const AdminMessages = lazy(() => import("./pages/admin/messages"));
 const PortalMessages = lazy(() => import("./pages/portal/PortalMessages"));
 const AdminSiteManager = lazy(() => import("./pages/admin/site-manager"));
 const AdminMilitarySiteManager = lazy(() => import("./pages/admin/military-site-manager"));
+const AdminGameSiteManager = lazy(() => import("./pages/admin/game-site-manager"));
 const AdminHomepageManager = lazy(() => import("./pages/admin/homepage"));
 const AdminMedia = lazy(() => import("./pages/admin/media"));
 const AdminAnalytics = lazy(() => import("./pages/admin/analytics"));
@@ -103,12 +104,22 @@ const PortalForgotPassword = lazy(() => import("./pages/portal/PortalForgotPassw
 const InviteEntryPage = lazy(() => import("./pages/public/InviteEntryPage"));
 const InvitedConsultationPage = lazy(() => import("./pages/public/InvitedConsultationPage"));
 const ExternalSignPage = lazy(() => import("./pages/public/ExternalSignPage"));
+const MilitaryLandingPage = lazy(() => import("./pages/military"));
+const GameLayout = lazy(() => import("./pages/game/GameLayout"));
+const GameHomePage = lazy(() => import("./pages/game/GameHomePage"));
+const GameAboutPage = lazy(() => import("./pages/game/GameAboutPage"));
+const GameMembersPage = lazy(() => import("./pages/game/GameMembersPage"));
+const GamePracticesPage = lazy(() => import("./pages/game/GamePracticesPage"));
+const GameInfoPage = lazy(() => import("./pages/game/GameInfoPage"));
+const GameConsultationPage = lazy(() => import("./pages/game/GameConsultationPage"));
+const Military2LandingPage = lazy(() => import("./pages/military2"));
 
 /* ── 포털 청크: 지연 로딩 ── */
 const PortalLayout = lazy(() => import("./pages/portal/PortalLayout"));
 const PortalLogin = lazy(() => import("./pages/portal/PortalLogin"));
 const PortalRegister = lazy(() => import("./pages/portal/PortalRegister"));
 const PortalDashboard = lazy(() => import("./pages/portal/PortalDashboard"));
+const PortalLitigationAgreements = lazy(() => import("./pages/portal/PortalLitigationAgreements"));
 const PortalCaseDetail = lazy(() => import("./pages/portal/PortalCaseDetail"));
 const PortalCaseRecords = lazy(() => import("./pages/portal/PortalCaseRecords"));
 const PortalCaseRegister = lazy(() => import("./pages/portal/PortalCaseRegister"));
@@ -217,6 +228,7 @@ function AdminArea() {
           <Route path="messages" element={<LazyRoute><AdminMessages /></LazyRoute>} />
           <Route path="site-manager" element={<LazyRoute><AdminSiteManager /></LazyRoute>} />
           <Route path="military-site-manager" element={<LazyRoute><AdminMilitarySiteManager /></LazyRoute>} />
+          <Route path="game-site-manager" element={<LazyRoute><AdminGameSiteManager /></LazyRoute>} />
           <Route path="homepage" element={<LazyRoute><AdminHomepageManager /></LazyRoute>} />
           <Route path="media" element={<LazyRoute><AdminMedia /></LazyRoute>} />
           <Route path="analytics" element={<LazyRoute><AdminAnalytics /></LazyRoute>} />
@@ -317,6 +329,26 @@ export default function App() {
           <Route path="*" element={<LazyRoute><NotFoundPage /></LazyRoute>} />
         </Route>
 
+        {/* /game — HIGHLAW 게임센터 (GameLayout + 서브페이지) */}
+        <Route path="/game" element={<ErrorBoundary><LazyRoute><GameLayout /></LazyRoute></ErrorBoundary>}>
+          <Route index element={<LazyRoute><GameHomePage /></LazyRoute>} />
+          <Route path="about" element={<LazyRoute><GameAboutPage /></LazyRoute>} />
+          <Route path="about/:section" element={<LazyRoute><GameAboutPage /></LazyRoute>} />
+          <Route path="members" element={<LazyRoute><GameMembersPage /></LazyRoute>} />
+          <Route path="members/:tab" element={<LazyRoute><GameMembersPage /></LazyRoute>} />
+          <Route path="practices" element={<LazyRoute><GamePracticesPage /></LazyRoute>} />
+          <Route path="practices/:tab" element={<LazyRoute><GamePracticesPage /></LazyRoute>} />
+          <Route path="info" element={<LazyRoute><GameInfoPage /></LazyRoute>} />
+          <Route path="info/:tab" element={<LazyRoute><GameInfoPage /></LazyRoute>} />
+          <Route path="consultation" element={<LazyRoute><GameConsultationPage /></LazyRoute>} />
+          <Route path="consultation/:tab" element={<LazyRoute><GameConsultationPage /></LazyRoute>} />
+        </Route>
+
+        {/* /military — 군형사·징계 전문 독립 랜딩 페이지 (Layout 없이 풀스크린) */}
+        <Route path="/military" element={<ErrorBoundary><LazyRoute><Military2LandingPage /></LazyRoute></ErrorBoundary>} />
+        {/* /military2 — 군 징계사건 비대면 케어 39만원 특화 랜딩 */}
+        <Route path="/military2" element={<ErrorBoundary><LazyRoute><Military2LandingPage /></LazyRoute></ErrorBoundary>} />
+
         {/* /login — 통합 로그인/회원가입 페이지 (Layout 없이 풀스크린) */}
         <Route path="/login" element={<ErrorBoundary><LazyRoute><LoginPage /></LazyRoute></ErrorBoundary>} />
 
@@ -334,6 +366,7 @@ export default function App() {
           <Route path="login" element={<Navigate to="/login" replace />} />
           <Route path="register" element={<Navigate to="/login" replace />} />
           <Route path="dashboard" element={<LazyRoute><PortalDashboard /></LazyRoute>} />
+          <Route path="litigation-agreements" element={<LazyRoute><PortalLitigationAgreements /></LazyRoute>} />
           <Route path="cases/register" element={<LazyRoute><PortalCaseRegister /></LazyRoute>} />
           <Route path="cases/:id" element={<LazyRoute><PortalCaseDetail /></LazyRoute>} />
           <Route path="cases/:id/records" element={<LazyRoute><PortalCaseRecords /></LazyRoute>} />
