@@ -277,6 +277,10 @@
 
 .hp-lawyer-body { padding: 24px; }
 
+/* 데스크톱: 이름 + 인라인 직급 숨김 (모바일 전용) */
+.hp-lawyer-position-inline { display: none; }
+.hp-lawyer-credentials { display: none; }
+
 .hp-lawyer-name {
   margin: 0;
   color: #1a1a1a;
@@ -358,6 +362,130 @@
   .hp-solution-card {
     padding: 32px 20px;
   }
+
+  /* 모바일: CTA 버튼 숨기기 */
+  .hp-cta-buttons {
+    display: none !important;
+  }
+
+  /* ── 모바일 구성원 풀와이드 다크 오버레이 카드 ── */
+  .hp-people-carousel-wrap::after {
+    display: none;
+  }
+
+  .hp-people-carousel {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0;
+    padding-bottom: 0;
+    padding-right: 0;
+  }
+
+  .hp-people-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hp-people-carousel .hp-lawyer-card {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 100%;
+    scroll-snap-align: start;
+    border-radius: 0;
+    border: none;
+    background: transparent;
+    position: relative;
+  }
+
+  .hp-people-carousel .hp-lawyer-card:hover {
+    border-color: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
+  /* 모바일: 프로필 오버레이 — 사진 1/3 높이부터 시작 */
+  .hp-people-carousel .hp-lawyer-body {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    top: 55%;
+    padding: 16px 20px 20px;
+    background: linear-gradient(transparent 0%, rgba(0,0,0,0.65) 25%, rgba(0,0,0,0.85) 100%);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  /* 모바일: 이름 + 직급 가로 배치 */
+  .hp-people-carousel .hp-lawyer-name-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .hp-people-carousel .hp-lawyer-name {
+    color: #fff;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .hp-people-carousel .hp-lawyer-position-inline {
+    color: rgba(255,255,255,0.7);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  /* 모바일: 기존 position 숨김 */
+  .hp-people-carousel .hp-desktop-only {
+    display: none;
+  }
+
+  .hp-people-carousel .hp-tags {
+    margin-top: 6px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .hp-people-carousel .hp-tag {
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    font-size: 11px;
+    backdrop-filter: blur(4px);
+  }
+
+  /* 모바일: 경력 미리보기 (3줄) */
+  .hp-lawyer-credentials {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .hp-credential-item {
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hp-credential-membership {
+    color: rgba(255,255,255,0.55);
+    font-style: italic;
+  }
+
+  /* 모바일: 카드 이미지를 풀와이드로 + 어둡게 */
+  .hp-people-carousel .hp-lawyer-card-img {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    filter: brightness(0.65);
+  }
 }
 
 @media (max-width: 480px) {
@@ -368,17 +496,6 @@
   /* 소형 폰에서 히어로 하강 폭 더 축소 */
   .hp-hero-content-shifted {
     transform: translateY(8vh);
-  }
-
-  .hp-cta-buttons {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .hp-hero-button,
-  .hp-cta-button {
-    width: 100%;
-    min-width: 0;
   }
 
   .hp-solution-card {
@@ -410,52 +527,7 @@
   width: 100%;
 }
 
-@media (max-width: 768px) {
-  /* 오른쪽 페이드로 더 많은 카드가 있음을 암시 */
-  .hp-people-carousel-wrap::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 12px;
-    width: 56px;
-    background: linear-gradient(to right, transparent, #ffffff);
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  .hp-people-carousel {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 14px;
-    padding-bottom: 12px;
-    /* 마지막 카드 뒤 여백으로 끝 도달 표시 */
-    padding-right: 48px;
-  }
-
-  .hp-people-carousel::-webkit-scrollbar {
-    display: none;
-  }
-
-  .hp-people-carousel .hp-lawyer-card {
-    flex: 0 0 220px;
-    width: 220px;
-    min-width: 220px;
-    scroll-snap-align: start;
-  }
-}
-
-@media (max-width: 480px) {
-  .hp-people-carousel .hp-lawyer-card {
-    flex: 0 0 200px;
-    width: 200px;
-    min-width: 200px;
-  }
-}
+/* 모바일 캐러셀 — 풀와이드 카드는 768px 블록에서 처리 */
 
 /* ========= 신뢰 지표 섹션 모바일 ========= */
 
@@ -568,3 +640,4 @@
     padding: 20px 16px 16px !important;
   }
 }
+

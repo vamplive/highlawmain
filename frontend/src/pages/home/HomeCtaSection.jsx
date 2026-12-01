@@ -7,6 +7,16 @@ const DEFAULT_ITEMS = [
   "신뢰에 대한 헌신으로 고객에게 보답합니다.",
 ];
 
+/** DB에 저장된 </br>, <br>, <br/> 등을 실제 줄바꿈으로 변환 */
+function parseHtmlBreaks(text) {
+  if (!text || typeof text !== "string") return text;
+  return text.split(/<\/?br\s*\/?\s*>/gi).map((part, i, arr) =>
+    i < arr.length - 1
+      ? <span key={i}>{part}<br /></span>
+      : <span key={i}>{part}</span>
+  );
+}
+
 export default function HomeCtaSection({ copy, settings }) {
   const cta = settings?.cta || {};
   const title      = cta.title      || copy.ctaTitle;
@@ -18,7 +28,7 @@ export default function HomeCtaSection({ copy, settings }) {
     <section className="hp-section hp-cta-section" style={{ background: "#0a1628" }}>
       <div className="hp-section-inner" style={{ alignItems: "center" }}>
         <h2 className="hp-cta-title" style={{ margin: 0 }}>
-          {title}
+          {parseHtmlBreaks(title)}
         </h2>
 
         <div style={{

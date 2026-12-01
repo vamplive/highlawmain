@@ -249,8 +249,8 @@ export default function HomeHero({ heroVideo, settings }) {
         </div>
 
         {/* 검색창 아래 여백을 20px로 가깝게 좁히고, 검색창의 560px 너비에 정합하여 반반 배치 */}
-        <div 
-          className="hp-cta-buttons" 
+        <div
+          className="hp-cta-buttons"
           style={{
             width: "100%",
             maxWidth: 560,
