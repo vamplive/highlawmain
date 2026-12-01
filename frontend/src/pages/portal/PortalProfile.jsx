@@ -39,6 +39,70 @@ function serializeCareer(arr) {
   return JSON.stringify(arr.filter((r) => r.title?.trim()));
 }
 
+function parseStringArray(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === "string") {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) return p.map(String).filter(Boolean); } catch {}
+    if (raw.includes("\n")) return raw.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (raw.includes(",")) return raw.split(",").map((s) => s.trim()).filter(Boolean);
+    return raw.trim() ? [raw.trim()] : [];
+  }
+  return [];
+}
+
+function serializeStringArray(arr) {
+  const filtered = arr.map((s) => s.trim()).filter(Boolean);
+  return JSON.stringify(filtered);
+}
+
+function SimpleListEditor({ label, value, onChange, placeholder, addLabel = "항목 추가", emptyText = "등록된 항목이 없습니다" }) {
+  const arr = Array.isArray(value) ? value : [];
+  const add = () => onChange([...arr, ""]);
+  const remove = (i) => onChange(arr.filter((_, j) => j !== i));
+  const update = (i, v) => { const next = [...arr]; next[i] = v; onChange(next); };
+  const move = (i, dir) => { const next = [...arr]; [next[i], next[i + dir]] = [next[i + dir], next[i]]; onChange(next); };
+
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <label style={{ ...labelStyle, margin: 0 }}>{label}</label>
+        <button type="button" onClick={add}
+          style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 12px", fontSize: 12, fontWeight: 600, background: "#fff", color: T.accent, border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer" }}>
+          <Plus size={12} /> {addLabel}
+        </button>
+      </div>
+      {arr.length === 0 ? (
+        <div style={{ padding: "14px", textAlign: "center", fontSize: 13, color: T.textMuted, background: "#fafafa", border: `1px dashed ${T.border}`, borderRadius: 8 }}>{emptyText}</div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          {arr.map((item, idx) => (
+            <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center", padding: "6px 8px", background: "#fafafa", border: `1px solid ${T.border}`, borderRadius: 8 }}>
+              <input type="text" value={item || ""} placeholder={placeholder}
+                onChange={(e) => update(idx, e.target.value)}
+                style={{ ...fieldStyle, flex: 1, padding: "6px 8px", fontSize: 13 }} />
+              <div style={{ display: "flex", gap: 2 }}>
+                <button type="button" disabled={idx === 0} onClick={() => move(idx, -1)}
+                  style={listBtnStyle}><ArrowUp size={11} /></button>
+                <button type="button" disabled={idx === arr.length - 1} onClick={() => move(idx, 1)}
+                  style={listBtnStyle}><ArrowDown size={11} /></button>
+                <button type="button" onClick={() => remove(idx)}
+                  style={{ ...listBtnStyle, color: "#ef4444" }}><Trash2 size={11} /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const listBtnStyle = {
+  width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center",
+  background: "#fff", border: `1px solid ${T.border}`, borderRadius: 6,
+  cursor: "pointer", color: T.textMuted, padding: 0,
+};
+
 const POSITION_OPTIONS = [
   "대표변호사",
   "변호사",
@@ -59,10 +123,10 @@ const EMPTY_FORM = {
   position: "변호사", team: "",
   photoUrl: "",
   tagline: "", email: "", phone: "", blogUrl: "",
-  education: "", career: [], qualifications: "",
-  specialties: "", introduction: "", consultHours: "",
-  publications: "", books: "", media: "", columns: "",
-  cases: "", memberships: "",
+  education: [], career: [], qualifications: [],
+  specialties: [], introduction: "", consultHours: "",
+  publications: [], books: [], media: [], columns: [],
+  cases: [], memberships: [],
 };
 
 export default function PortalProfile() {
@@ -148,18 +212,18 @@ export default function PortalProfile() {
     email: prof.email || "",
     phone: prof.phone || "",
     blogUrl: prof.blogUrl || "",
-    education: prof.education || "",
+    education: parseStringArray(prof.education),
     career: parseCareerArray(prof.career),
-    qualifications: prof.qualifications || "",
-    specialties: prof.specialties || "",
+    qualifications: parseStringArray(prof.qualifications),
+    specialties: parseStringArray(prof.specialties),
     introduction: prof.introduction || "",
     consultHours: prof.consultHours || "",
-    publications: prof.publications || "",
-    books: prof.books || "",
-    media: prof.media || "",
-    columns: prof.columns || "",
-    cases: prof.cases || "",
-    memberships: prof.memberships || "",
+    publications: parseStringArray(prof.publications),
+    books: parseStringArray(prof.books),
+    media: parseStringArray(prof.media),
+    columns: parseStringArray(prof.columns),
+    cases: parseStringArray(prof.cases),
+    memberships: parseStringArray(prof.memberships),
   });
 
   const field = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
@@ -204,7 +268,9 @@ export default function PortalProfile() {
 
     setSaving(true);
     try {
+      const LIST_KEYS = ["education", "qualifications", "specialties", "publications", "books", "media", "columns", "cases", "memberships"];
       const payload = { ...form, career: serializeCareer(form.career) };
+      LIST_KEYS.forEach((k) => { payload[k] = serializeStringArray(form[k]); });
       if (profileExists) {
         await portalApi.put("/lawyers/my-profile", payload);
         showToast("프로필이 수정되었습니다", "success");
@@ -411,10 +477,9 @@ export default function PortalProfile() {
             {/* 학력 & 경력 탭 */}
             {subTab === "career" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                <div>
-                  <label style={labelStyle}>학력 (한 줄에 하나씩)</label>
-                  <textarea style={{ ...fieldStyle, height: 110, resize: "vertical" }} value={form.education} onChange={field("education")} placeholder={"서울대학교 법과대학 졸업\n미국 NYU 로스쿨 LL.M 수료"} />
-                </div>
+                <SimpleListEditor label="학력" value={form.education}
+                  onChange={(v) => setForm((p) => ({ ...p, education: v }))}
+                  placeholder="예: 서울대학교 법과대학 졸업" />
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                     <label style={{ ...labelStyle, margin: 0 }}>경력 (前/現 구분)</label>
@@ -454,20 +519,18 @@ export default function PortalProfile() {
                     </div>
                   )}
                 </div>
-                <div>
-                  <label style={labelStyle}>주요 자격</label>
-                  <textarea style={{ ...fieldStyle, height: 80, resize: "vertical" }} value={form.qualifications} onChange={field("qualifications")} placeholder="변리사 자격 취득" />
-                </div>
+                <SimpleListEditor label="주요 자격" value={form.qualifications}
+                  onChange={(v) => setForm((p) => ({ ...p, qualifications: v }))}
+                  placeholder="예: 변리사 자격 취득" />
               </div>
             )}
 
             {/* 전문 분야 탭 */}
             {subTab === "fields" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                <div>
-                  <label style={labelStyle}>전문 업무 분야 (쉼표 구분)</label>
-                  <input style={fieldStyle} value={form.specialties} onChange={field("specialties")} placeholder="건설 분쟁, 부동산, 형사" />
-                </div>
+                <SimpleListEditor label="전문 업무 분야" value={form.specialties}
+                  onChange={(v) => setForm((p) => ({ ...p, specialties: v }))}
+                  placeholder="예: 건설 분쟁" />
                 <div>
                   <label style={labelStyle}>상담 가능 시간</label>
                   <input style={fieldStyle} value={form.consultHours} onChange={field("consultHours")} placeholder="평일 09:00~18:00" />
@@ -481,31 +544,25 @@ export default function PortalProfile() {
 
             {/* 활동 & 이력 탭 */}
             {subTab === "activities" && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <div>
-                  <label style={labelStyle}>학술 발표 / 논문</label>
-                  <textarea style={{ ...fieldStyle, height: 100, resize: "vertical" }} value={form.publications} onChange={field("publications")} placeholder="건설 하도급법 연구 (2023)" />
-                </div>
-                <div>
-                  <label style={labelStyle}>저서</label>
-                  <textarea style={{ ...fieldStyle, height: 100, resize: "vertical" }} value={form.books} onChange={field("books")} placeholder="부동산 거래의 실무 (2022)" />
-                </div>
-                <div>
-                  <label style={labelStyle}>언론 보도 / 방송</label>
-                  <textarea style={{ ...fieldStyle, height: 100, resize: "vertical" }} value={form.media} onChange={field("media")} placeholder="KBS 뉴스 출연 (2024)" />
-                </div>
-                <div>
-                  <label style={labelStyle}>기고 칼럼</label>
-                  <textarea style={{ ...fieldStyle, height: 100, resize: "vertical" }} value={form.columns} onChange={field("columns")} placeholder="법률신문 기고 (2023)" />
-                </div>
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={labelStyle}>주요 수행 사건</label>
-                  <textarea style={{ ...fieldStyle, height: 90, resize: "vertical" }} value={form.cases} onChange={field("cases")} placeholder="공사대금 청구 소송 승소&#10;주택조합 설립인가 무효 소송 승소" />
-                </div>
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={labelStyle}>소속 협회 / 사회 활동</label>
-                  <textarea style={{ ...fieldStyle, height: 80, resize: "vertical" }} value={form.memberships} onChange={field("memberships")} placeholder="대한변호사협회 건설전문변호사 등록" />
-                </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+                <SimpleListEditor label="학술 발표 / 논문" value={form.publications}
+                  onChange={(v) => setForm((p) => ({ ...p, publications: v }))}
+                  placeholder="예: 건설 하도급법 연구 (2023)" />
+                <SimpleListEditor label="저서" value={form.books}
+                  onChange={(v) => setForm((p) => ({ ...p, books: v }))}
+                  placeholder="예: 부동산 거래의 실무 (2022)" />
+                <SimpleListEditor label="언론 보도 / 방송" value={form.media}
+                  onChange={(v) => setForm((p) => ({ ...p, media: v }))}
+                  placeholder="예: KBS 뉴스 출연 (2024)" />
+                <SimpleListEditor label="기고 칼럼" value={form.columns}
+                  onChange={(v) => setForm((p) => ({ ...p, columns: v }))}
+                  placeholder="예: 법률신문 기고 (2023)" />
+                <SimpleListEditor label="주요 수행 사건" value={form.cases}
+                  onChange={(v) => setForm((p) => ({ ...p, cases: v }))}
+                  placeholder="예: 공사대금 청구 소송 승소" />
+                <SimpleListEditor label="소속 협회 / 사회 활동" value={form.memberships}
+                  onChange={(v) => setForm((p) => ({ ...p, memberships: v }))}
+                  placeholder="예: 대한변호사협회 건설전문변호사 등록" />
               </div>
             )}
 
