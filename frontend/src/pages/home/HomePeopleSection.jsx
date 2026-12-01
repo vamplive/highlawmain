@@ -17,12 +17,14 @@ function useIsMobile() {
   return mobile;
 }
 
-/* 학력/경력 JSON 배열에서 title만 최대 N개 추출 */
+/* 학력/경력 데이터에서 최대 N개 항목 추출 (JSON 배열 또는 줄바꿈 텍스트) */
 function parseCredentialList(raw, maxItems = 3) {
   if (!raw) return [];
   let arr = raw;
   if (typeof raw === "string") {
-    try { arr = JSON.parse(raw); } catch { return []; }
+    try { arr = JSON.parse(raw); } catch {
+      return raw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, maxItems);
+    }
   }
   if (!Array.isArray(arr)) return [];
   return arr.slice(0, maxItems).map((item) =>
