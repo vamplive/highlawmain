@@ -388,6 +388,7 @@ try {
 } catch (err) {
   logger.warn({ err }, "portal event reminder cron not started");
 }
+app.use("/api/social", require("./routes/social"));
 app.use("/api/sitemap", require("./routes/sitemap"));
 app.use("/sitemap.xml", require("./routes/sitemap"));
 // API 문서 (Swagger UI + OpenAPI 스펙)
