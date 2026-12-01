@@ -957,3 +957,16 @@ mark {
     padding: 0 !important;
   }
 }
+
+/* ========= 모바일 헤더 브랜드 텍스트 ========= */
+@media (max-width: 768px) {
+  .header-brand-en {
+    font-size: 13px !important;
+    letter-spacing: 0.12em !important;
+    white-space: nowrap !important;
+  }
+  .header-brand-kr {
+    font-size: 10px !important;
+    letter-spacing: 0.08em !important;
+  }
+}

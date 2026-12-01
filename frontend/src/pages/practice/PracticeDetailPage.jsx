@@ -9,6 +9,121 @@ import useReveal from "../../hooks/useReveal";
 import Seo from "../../components/Seo";
 import { buildBreadcrumbJsonLd } from "../../lib/seo";
 import { PublicHero, SectionHeading, SurfaceCard } from "../../components/public/PublicDesign";
+import { api } from "../../utils/api";
+import HomeNewsSection from "../home/HomeNewsSection";
+
+function useIsMobile() {
+  const [mobile, setMobile] = useState(
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const handler = (e) => setMobile(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  return mobile;
+}
+
+/* B2B 센터 모바일 전용 — 스탯 데이터 */
+const CORPORATE_STATS = [
+  { number: "6", label: "분야" },
+  { number: "1:1", label: "상담" },
+  { number: "당일", label: "착수" },
+  { number: "360°", label: "자문" },
+];
+
+/* B2B 센터 모바일 전용 — 구성원 섹션 */
+function CorporateMembersSection() {
+  const [lawyers, setLawyers] = useState([]);
+  useEffect(() => {
+    api.get("/lawyers")
+      .then((res) => {
+        const rows = (res.data || []).filter(
+          (l) => l.position === "대표변호사" || l.position === "변호사"
+        );
+        setLawyers(rows);
+      })
+      .catch(() => {});
+  }, []);
+
+  if (lawyers.length === 0) return null;
+
+  return (
+    <section style={{ background: "#0a1628", padding: "48px 0" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 16px" }}>
+        <p style={{ fontSize: 11, letterSpacing: "0.22em", color: "rgba(201,168,76,0.8)", fontWeight: 700, textTransform: "uppercase", textAlign: "center", marginBottom: 8 }}>
+          MEMBERS
+        </p>
+        <h2 style={{ fontSize: 24, fontWeight: 700, color: "#fff", textAlign: "center", marginBottom: 32 }}>
+          구성원
+        </h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+          {lawyers.map((lawyer) => (
+            <Link
+              key={lawyer.id}
+              to={`/partners/${lawyer.slug || lawyer.id}`}
+              style={{
+                display: "block",
+                textDecoration: "none",
+                position: "relative",
+                width: "100%",
+                aspectRatio: "3/4",
+                overflow: "hidden",
+                background: "#e8e6e3",
+              }}
+            >
+              {lawyer.photoUrl && (
+                <img
+                  src={lawyer.photoUrl}
+                  alt={lawyer.name}
+                  loading="lazy"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    objectPosition: lawyer.photoFocus || "center top",
+                    display: "block",
+                    filter: "brightness(0.65)",
+                  }}
+                />
+              )}
+              <div style={{
+                position: "absolute", bottom: 0, left: 0, right: 0,
+                padding: "24px 20px",
+                background: "linear-gradient(transparent, rgba(0,0,0,0.75))",
+              }}>
+                <h3 style={{ color: "#fff", fontSize: 22, fontWeight: 700, margin: 0 }}>
+                  {lawyer.name}
+                </h3>
+                <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 14, margin: "4px 0 0" }}>
+                  {lawyer.position}
+                </p>
+                {lawyer.specialties && (
+                  <div style={{ display: "flex", flexWrap: "nowrap", gap: 6, marginTop: 8, overflow: "hidden" }}>
+                    {(typeof lawyer.specialties === "string" ? JSON.parse(lawyer.specialties || "[]") : lawyer.specialties).slice(0, 4).map((tag) => (
+                      <span key={tag} style={{
+                        background: "rgba(255,255,255,0.15)",
+                        color: "#fff",
+                        fontSize: 11,
+                        padding: "4px 10px",
+                        borderRadius: 2,
+                        backdropFilter: "blur(4px)",
+                        whiteSpace: "nowrap",
+                      }}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const FIELDS = {
   "illegal-dispatch": {
@@ -427,6 +542,8 @@ export default function PracticeDetailPage() {
   const data = FIELDS[field];
   const ref = useReveal();
   const cases = usePracticeCases(field);
+  const isMobile = useIsMobile();
+  const isCorporateMobile = field === "corporate" && isMobile;
 
   if (!data) return <Navigate to="/practice" replace />;
 
@@ -443,16 +560,68 @@ export default function PracticeDetailPage() {
         ])}
       />
 
-      <PublicHero
-        eyebrow={data.eyebrow}
-        title={data.headline}
-        description={data.description}
-        primaryAction={{ to: "/consultation", label: "상담 예약", icon: <Phone size={15} /> }}
-        secondaryAction={{ href: "tel:02-6925-6757", label: "02-6925-6757" }}
-      />
+      {/* B2B 모바일: 히어로 간소화 — 텍스트 삭제, CTA만 */}
+      {isCorporateMobile ? (
+        <section style={{
+          background: "linear-gradient(135deg, #0a1628 0%, #0f2d5e 100%)",
+          padding: "128px 20px 36px",
+          textAlign: "center",
+        }}>
+          <img src="/corp-logo-v4.png" alt="하이로" style={{ height: 48, margin: "0 auto 16px" }} />
+          <h1 style={{ fontSize: 24, fontWeight: 700, color: "#fff", marginBottom: 24 }}>
+            B2B 기업법무센터
+          </h1>
+          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <Link to="/consultation" style={{
+              background: "var(--accent-gold)", color: "#fff", padding: "14px 32px",
+              fontSize: 14, fontWeight: 600, textDecoration: "none", borderRadius: 4,
+              display: "inline-flex", alignItems: "center", gap: 6,
+            }}>
+              <Phone size={15} /> 상담 예약
+            </Link>
+            <a href="tel:02-6925-6757" style={{
+              border: "1px solid rgba(255,255,255,0.2)", color: "rgba(255,255,255,0.7)",
+              padding: "14px 32px", fontSize: 14, textDecoration: "none", borderRadius: 4,
+            }}>
+              02-6925-6757
+            </a>
+          </div>
+        </section>
+      ) : (
+        <PublicHero
+          eyebrow={data.eyebrow}
+          title={data.headline}
+          description={data.description}
+          primaryAction={{ to: "/consultation", label: "상담 예약", icon: <Phone size={15} /> }}
+          secondaryAction={{ href: "tel:02-6925-6757", label: "02-6925-6757" }}
+        />
+      )}
+
+      {/* B2B 모바일: 스탯 한 줄 */}
+      {isCorporateMobile && (
+        <section style={{ background: "#fff", padding: "24px 16px" }}>
+          <div style={{
+            display: "flex",
+            justifyContent: "space-around",
+            alignItems: "center",
+            gap: 8,
+          }}>
+            {CORPORATE_STATS.map((stat, i) => (
+              <div key={i} style={{ textAlign: "center", flex: 1 }}>
+                <span style={{ fontSize: 22, fontWeight: 800, color: "#0f2d5e", display: "block" }}>
+                  {stat.number}
+                </span>
+                <span style={{ fontSize: 11, color: "#6b7280", marginTop: 2, display: "block" }}>
+                  {stat.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ━━━ 의뢰인 고민 ━━━ */}
-      <section style={{ background: "#fff", padding: "var(--section-py) 24px" }}>
+      <section style={{ background: isCorporateMobile ? "#f8f6f2" : "#fff", padding: "var(--section-py) 24px" }}>
         <div style={{ maxWidth: 1000, margin: "0 auto" }}>
           <SectionHeading eyebrow="PAIN POINTS" title="이런 상황이라면 지금 바로 상담하세요" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 stagger">
@@ -466,18 +635,26 @@ export default function PracticeDetailPage() {
         </div>
       </section>
 
-      {/* ━━━ 서비스 ━━━ */}
-      <section style={{ background: "var(--bg-primary)", padding: "var(--section-py) 24px" }}>
+      {/* ━━━ 서비스 (B2B 모바일: 1열, 색상 구분) ━━━ */}
+      <section style={{ background: isCorporateMobile ? "#0a1628" : "var(--bg-primary)", padding: "var(--section-py) 24px" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          <SectionHeading eyebrow="WHAT WE DO" title={`${data.title} 분야 주요 서비스`} />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 stagger">
+          <SectionHeading
+            eyebrow="WHAT WE DO"
+            title={`${data.title} 분야 주요 서비스`}
+            style={isCorporateMobile ? { color: "#fff" } : undefined}
+          />
+          <div className={isCorporateMobile ? "stagger" : "grid grid-cols-1 md:grid-cols-2 gap-6 stagger"} style={isCorporateMobile ? { display: "flex", flexDirection: "column", gap: 12 } : undefined}>
             {data.services.map((s, i) => (
-              <SurfaceCard key={i} className="reveal" style={{ padding: "32px 28px" }}>
+              <SurfaceCard key={i} className="reveal" style={{
+                padding: isCorporateMobile ? "24px 20px" : "32px 28px",
+                background: isCorporateMobile ? "rgba(255,255,255,0.06)" : undefined,
+                border: isCorporateMobile ? "1px solid rgba(255,255,255,0.08)" : undefined,
+              }}>
                 <div className="flex items-start gap-3 mb-3">
                   <CheckCircle2 size={20} color="var(--accent-gold)" strokeWidth={2} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <h3 style={{ fontSize: 17, fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>{s.title}</h3>
+                  <h3 style={{ fontSize: 17, fontWeight: 600, color: isCorporateMobile ? "#fff" : "var(--text-primary)", margin: 0 }}>{s.title}</h3>
                 </div>
-                <p style={{ fontSize: 13.5, color: "var(--gray-500)", lineHeight: 1.8, fontWeight: 300, marginLeft: 32 }}>{s.desc}</p>
+                <p style={{ fontSize: 13.5, color: isCorporateMobile ? "rgba(255,255,255,0.6)" : "var(--gray-500)", lineHeight: 1.8, fontWeight: 300, marginLeft: 32 }}>{s.desc}</p>
               </SurfaceCard>
             ))}
           </div>
@@ -550,6 +727,12 @@ export default function PracticeDetailPage() {
           </div>
         </section>
       )}
+
+      {/* B2B 모바일: 구성원 섹션 */}
+      {isCorporateMobile && <CorporateMembersSection />}
+
+      {/* B2B 모바일: 뉴스 섹션 (HIGHLAW MAIN과 동일) */}
+      {isCorporateMobile && <HomeNewsSection />}
 
       {/* ━━━ CTA ━━━ */}
       <section style={{ background: "linear-gradient(135deg, #0a1628 0%, #0f1d32 100%)", padding: "80px 24px" }}>

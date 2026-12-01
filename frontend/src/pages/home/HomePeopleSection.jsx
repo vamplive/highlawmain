@@ -4,9 +4,36 @@ import { Link } from "react-router-dom";
 import { api } from "../../utils/api";
 import { FALLBACK_LAWYERS, parseSpecialtyList } from "./homeTokens";
 
+function useIsMobile() {
+  const [mobile, setMobile] = useState(
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const handler = (e) => setMobile(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  return mobile;
+}
+
+/* 학력/경력 JSON 배열에서 title만 최대 N개 추출 */
+function parseCredentialList(raw, maxItems = 3) {
+  if (!raw) return [];
+  let arr = raw;
+  if (typeof raw === "string") {
+    try { arr = JSON.parse(raw); } catch { return []; }
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, maxItems).map((item) =>
+    typeof item === "string" ? item : (item.title || item.period || "")
+  ).filter(Boolean);
+}
+
 export default function HomePeopleSection({ copy, settings }) {
   const [lawyerList, setLawyerList] = useState(FALLBACK_LAWYERS);
   const [usingFallback, setUsingFallback] = useState(false);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     let cancelled = false;
@@ -14,7 +41,7 @@ export default function HomePeopleSection({ copy, settings }) {
       .then((res) => {
         if (cancelled) return;
         const rows = (res.data || []).filter(
-          (l) => l.position === "대표변호사" || l.position === "변호사"
+          (l) => l.position === "대표변호사" || l.position === "변호사" || l.position === "전문위원"
         );
         setLawyerList(rows.length ? rows : FALLBACK_LAWYERS);
         setUsingFallback(rows.length === 0);
@@ -38,7 +65,7 @@ export default function HomePeopleSection({ copy, settings }) {
         <div className="hp-people-carousel-wrap">
           <div className="hp-people-carousel">
             {lawyerList.map((lawyer) => (
-              <LawyerCard key={lawyer.id} lawyer={lawyer} />
+              <LawyerCard key={lawyer.id} lawyer={lawyer} isMobile={isMobile} />
             ))}
           </div>
         </div>
@@ -70,11 +97,12 @@ export default function HomePeopleSection({ copy, settings }) {
   );
 }
 
-function LawyerCard({ lawyer }) {
+function LawyerCard({ lawyer, isMobile }) {
   const specialties = parseSpecialtyList(lawyer.specialties);
+  const mobileSpecialties = specialties.slice(0, 3);
+  const careerItems = isMobile ? parseCredentialList(lawyer.career, 3) : [];
 
   return (
-    // width는 home.css의 .hp-lawyer-card에서 관리 (모바일 캐러셀에서 CSS가 오버라이드)
     <Link
       to={`/partners/${lawyer.slug || lawyer.id}`}
       className="hp-lawyer-card"
@@ -90,6 +118,7 @@ function LawyerCard({ lawyer }) {
             alt={lawyer.name}
             loading="lazy"
             decoding="async"
+            className="hp-lawyer-card-img"
             style={{
               width: "88%", height: "88%",
               objectFit: "cover",
@@ -112,20 +141,37 @@ function LawyerCard({ lawyer }) {
       )}
 
       <div className="hp-lawyer-body">
-        <h3 className="hp-lawyer-name">
-          {lawyer.name}
-        </h3>
+        {/* 모바일: 이름 + 직급 가로 배치 / 데스크톱: 세로 배치 */}
+        <div className="hp-lawyer-name-row">
+          <h3 className="hp-lawyer-name">
+            {lawyer.name}
+          </h3>
+          <span className="hp-lawyer-position-inline">
+            {lawyer.position}
+          </span>
+        </div>
 
-        <p className="hp-lawyer-position">
+        {/* 데스크톱 전용: 기존 position (모바일에서 숨김) */}
+        <p className="hp-lawyer-position hp-desktop-only">
           {lawyer.position}
         </p>
 
-        {specialties.length > 0 && (
+        {/* 전문분야 — 모바일: 최대 3개 */}
+        {(isMobile ? mobileSpecialties : specialties).length > 0 && (
           <div className="hp-tags">
-            {specialties.map((tag) => (
+            {(isMobile ? mobileSpecialties : specialties).map((tag) => (
               <span key={tag} className="hp-tag">
                 {tag}
               </span>
+            ))}
+          </div>
+        )}
+
+        {/* 모바일 전용: 경력 미리보기 (3줄) */}
+        {isMobile && careerItems.length > 0 && (
+          <div className="hp-lawyer-credentials">
+            {careerItems.map((item, i) => (
+              <span key={i} className="hp-credential-item">{item}</span>
             ))}
           </div>
         )}

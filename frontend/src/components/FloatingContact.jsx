@@ -206,21 +206,96 @@ export default function FloatingContact() {
           color: #b8923e;
         }
 
-        /* 모바일 환경 대응 (컴팩트 스케일 및 아래로 이동) */
+        /* 모바일 환경: 하단 고정 바 형태 */
         @media (max-width: 768px) {
           .quick-menu-container {
-            right: 8px;
+            position: fixed;
+            right: 0;
+            left: 0;
+            bottom: 0;
             top: auto;
-            bottom: 40px;
-            transform: scale(0.8);
-            transform-origin: bottom right;
+            transform: none;
+            width: 100%;
+            flex-direction: row;
+            border-radius: 0;
+            border: none;
+            border-top: 1px solid rgba(201, 168, 76, 0.25);
+            filter: none;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+            z-index: 9999;
           }
-          
+
+          .quick-menu-tab {
+            display: none;
+          }
+
+          .quick-menu-header {
+            display: none;
+          }
+
+          .quick-menu-body {
+            flex-direction: row;
+            border-radius: 0;
+            width: 100%;
+            background: #0b1f3a;
+          }
+
+          .quick-menu-item {
+            flex: 1;
+            flex-direction: column;
+            padding: 10px 4px;
+            background: #0b1f3a;
+            color: rgba(255, 255, 255, 0.85);
+            border-bottom: none;
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            gap: 4px;
+            min-height: 52px;
+          }
+
+          .quick-menu-item:last-child {
+            border-right: none;
+          }
+
+          .quick-menu-item:active {
+            background: rgba(201, 168, 76, 0.15);
+          }
+
+          .quick-menu-item-icon {
+            color: #c9a84c;
+          }
+
+          .quick-menu-item:hover .quick-menu-item-icon {
+            transform: none;
+            color: #c9a84c;
+          }
+
+          .quick-menu-item-label {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.85);
+          }
+
+          .quick-menu-item:hover {
+            background: rgba(201, 168, 76, 0.1);
+            color: rgba(255, 255, 255, 0.95);
+          }
+
+          .quick-menu-phone-num {
+            display: block;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.85);
+            margin-top: 0;
+          }
+
+          /* 모바일에서 전화상담 아이템: 번호를 라벨로 표시 */
+          .quick-menu-item--phone .quick-menu-item-label {
+            display: none;
+          }
+
           /* 모바일에서 챗봇이 열릴 때 퀵메뉴를 깔끔히 페이드아웃하여 겹침 방지 */
           .quick-menu-container.chatbot-active {
             opacity: 0 !important;
             pointer-events: none !important;
-            transform: scale(0.7) translateY(20px) !important;
+            transform: translateY(100%) !important;
           }
         }
       `}</style>
@@ -241,7 +316,7 @@ export default function FloatingContact() {
 
         <div className="quick-menu-body">
           {/* Item 1: 전화상담 (헤더 바로 아래 배치) */}
-          <a href={`tel:${tel}`} className="quick-menu-item" aria-label={`전화상담 연결 ${phone}`}>
+          <a href={`tel:${tel}`} className="quick-menu-item quick-menu-item--phone" aria-label={`전화상담 연결 ${phone}`}>
             <div className="quick-menu-item-icon">
               {/* Phone Icon */}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -249,7 +324,7 @@ export default function FloatingContact() {
               </svg>
             </div>
             <span className="quick-menu-item-label">전화상담</span>
-            <span className="quick-menu-phone-num">{phone}</span>
+            <span className="quick-menu-phone-num">02-6925-6757</span>
           </a>
 
           {/* Item 2: 카카오톡 */}

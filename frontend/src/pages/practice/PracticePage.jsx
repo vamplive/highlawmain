@@ -138,8 +138,7 @@ const AREAS = [
     highlights: ["방산 납품·계약 법률 검토", "부당업자 제재처분 대응", "방위사업법 관련 자문", "군수조달 소송 대리"],
   },
   {
-    to: "/military",
-    fullLoad: true,
+    to: "/practice/military",
     image: "/practice-justice.png",
     icon: Award,
     label: "MILITARY CRIMINAL",

@@ -1,5 +1,5 @@
 /** 온라인 상담 신청 폼 — 필드, 유효성 검증, 개인정보 동의, 제출 처리 */
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { api } from "../../utils/api";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
@@ -18,6 +18,7 @@ export default function ConsultationForm({ invitationToken: _invitationToken, in
   const [submitResult, setSubmitResult] = useState(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [signaturePayload, setSignaturePayload] = useState(null);
+  const [attachmentFiles, setAttachmentFiles] = useState([]);
 
   /** 폼 필드 업데이트 핸들러 */
   function handleFormChange(e) {
@@ -54,6 +55,15 @@ export default function ConsultationForm({ invitationToken: _invitationToken, in
     setSubmitting(true);
     let createdConsentId = null;
     try {
+      // 첨부파일이 있으면 먼저 업로드
+      let attachmentUrls = [];
+      if (attachmentFiles.length > 0) {
+        const fd = new FormData();
+        attachmentFiles.forEach((f) => fd.append("files", f));
+        const uploadRes = await api.upload("/consultations/attachment", fd);
+        attachmentUrls = uploadRes.data || [];
+      }
+
       const payload = {
         name: form.name,
         phone: form.phone,
@@ -64,6 +74,7 @@ export default function ConsultationForm({ invitationToken: _invitationToken, in
         meetingType: form.meetingType,
         scheduleMode: form.scheduleMode,
       };
+      if (attachmentUrls.length > 0) payload.attachmentUrls = attachmentUrls;
       if (form.scheduleMode === "slot") {
         payload.bookingSlotId = form.bookingSlotId;
       } else {
@@ -82,6 +93,7 @@ export default function ConsultationForm({ invitationToken: _invitationToken, in
       setSubmitResult({ type: "success", msg: "상담 신청이 접수되었습니다. 빠른 시일 내에 연락드리겠습니다." });
       setForm(INITIAL_FORM);
       setSignaturePayload(null);
+      setAttachmentFiles([]);
     } catch (err) {
       if (createdConsentId) {
         api.delete(`/privacy-consents/${createdConsentId}`).catch(() => {});
@@ -162,6 +174,9 @@ export default function ConsultationForm({ invitationToken: _invitationToken, in
             />
           </FormField>
 
+          {/* 첨부파일 */}
+          <AttachmentUploader files={attachmentFiles} onChange={setAttachmentFiles} />
+
           {/* 개인정보 동의 */}
           <PrivacyConsentBox
             agreed={form.agreed}
@@ -198,6 +213,68 @@ export default function ConsultationForm({ invitationToken: _invitationToken, in
     <section className="section" style={{ background: "#f7f8fa", borderTop: "1px solid var(--border-subtle)" }}>
       <div className="container">{inner}</div>
     </section>
+  );
+}
+
+const MAX_FILES = 5;
+const MAX_SIZE_MB = 10;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf",
+  "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+
+/** 첨부파일 선택 UI — 최대 5개, 이미지·PDF·Word */
+function AttachmentUploader({ files, onChange }) {
+  const inputRef = useRef(null);
+
+  function handleFiles(selected) {
+    const next = [...files];
+    let errorMsg = null;
+    for (const f of Array.from(selected)) {
+      if (next.length >= MAX_FILES) { errorMsg = `파일은 최대 ${MAX_FILES}개까지 첨부할 수 있습니다.`; break; }
+      if (!ALLOWED_TYPES.includes(f.type)) { errorMsg = `${f.name}: 이미지, PDF, Word 파일만 첨부 가능합니다.`; continue; }
+      if (f.size > MAX_SIZE_MB * 1024 * 1024) { errorMsg = `${f.name}: 파일 크기는 ${MAX_SIZE_MB}MB 이하여야 합니다.`; continue; }
+      if (!next.find((x) => x.name === f.name && x.size === f.size)) next.push(f);
+    }
+    onChange(next);
+    if (errorMsg) alert(errorMsg);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  function remove(idx) { onChange(files.filter((_, i) => i !== idx)); }
+
+  function formatSize(bytes) {
+    return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)}KB` : `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  }
+
+  return (
+    <div>
+      <div style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 6 }}>
+        첨부파일 <span style={{ color: "var(--text-muted)", fontSize: 12 }}>(선택 · 이미지·PDF·Word · 최대 {MAX_FILES}개 · 각 {MAX_SIZE_MB}MB 이하)</span>
+      </div>
+      {files.length > 0 && (
+        <ul style={{ listStyle: "none", margin: "0 0 8px", padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+          {files.map((f, i) => (
+            <li key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 6, fontSize: 13 }}>
+              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 12, flexShrink: 0 }}>{formatSize(f.size)}</span>
+              <button type="button" onClick={() => remove(i)} style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8", fontSize: 16, lineHeight: 1, padding: "0 2px", flexShrink: 0 }} aria-label="삭제">×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {files.length < MAX_FILES && (
+        <>
+          <input ref={inputRef} type="file" id="consult-attachment" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx"
+            style={{ display: "none" }} onChange={(e) => handleFiles(e.target.files)} />
+          <label htmlFor="consult-attachment" style={{
+            display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 16px",
+            border: "1px dashed var(--border-color)", borderRadius: 6, cursor: "pointer",
+            fontSize: 13, color: "var(--text-secondary)", background: "#fff",
+          }}>
+            <span style={{ fontSize: 16 }}>📎</span> 파일 선택
+          </label>
+        </>
+      )}
+    </div>
   );
 }
 

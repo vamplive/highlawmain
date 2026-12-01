@@ -360,7 +360,7 @@ function KakaoComposePanel({ recipients }) {
       {loadingTpl ? (
         <div style={{ color: "#94a3b8", fontSize: 13, padding: "12px 0" }}>템플릿 불러오는 중...</div>
       ) : tplError ? (
-        <div style={{ color: "#dc2626", fontSize: 13, padding: "12px 0", background: "#fef2f2", borderRadius: 8, padding: 12 }}>
+        <div style={{ color: "#dc2626", fontSize: 13, padding: 12, background: "#fef2f2", borderRadius: 8 }}>
           ⚠ {tplError}
           <div style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>알리고 카카오 알림톡 서비스 신청 및 채널 연동 상태를 확인해 주세요.</div>
         </div>

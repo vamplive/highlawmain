@@ -210,6 +210,7 @@ export const FALLBACK_LAWYERS = [
     position: "대표변호사",
     photoUrl: "/lawyers/jodeokjae.jpg",
     specialties: JSON.stringify(["노동", "중대재해", "형사"]),
+    career: JSON.stringify(["대한변호사협회 등록", "법무법인 하이로 대표변호사"]),
   },
   {
     id: "kimbeom",
@@ -218,14 +219,16 @@ export const FALLBACK_LAWYERS = [
     position: "대표변호사",
     photoUrl: "/lawyers/kimbeom.jpg",
     specialties: JSON.stringify(["송무", "기업자문"]),
+    career: JSON.stringify(["대한변호사협회 등록", "법무법인 하이로 대표변호사"]),
   },
   {
     id: "kangmingu",
     name: "강민구",
     nameEn: "Kang Min-Gu",
-    position: "대표변호사",
-    photoUrl: "/lawyers/kangmingu.jpg",
-    specialties: JSON.stringify(["노동", "인사", "중대재해"]),
+    position: "전문위원",
+    photoUrl: "/lawyers/kangmingu.png",
+    specialties: JSON.stringify(["국제", "기업", "인사노무"]),
+    career: JSON.stringify(["법무법인 하이로 전문위원", "기업법무 자문"]),
   },
 ];
 

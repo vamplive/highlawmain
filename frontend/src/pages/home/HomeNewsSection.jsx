@@ -1,13 +1,23 @@
-/** 홈 소식 섹션 — 섹션 헤더 + 좌측 CTA 카드 + 우측 탭별 기사 목록 */
+/** 홈 소식 섹션 — 섹션 헤더 + 좌측 CTA 카드 + 우측 탭별 기사 목록
+ *  모바일: 소셜 탭(네이버 블로그/유튜브/인스타그램) — 이미지 카드
+ *  데스크톱: 블로그 카테고리 탭(전체/하이로 뉴스/판례 분석/법률 가이드) */
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../utils/api";
 import { KAKAO_CHANNEL_CHAT } from "../../utils/kakaoChannel";
 
-const TABS = [
+const BLOG_TABS = [
+  { id: "all",                     label: "전체" },
   { id: "construction_realestate", label: "하이로 뉴스" },
   { id: "case_analysis",           label: "판례 분석" },
   { id: "law_guide",               label: "법률 가이드" },
+];
+
+/* 모바일: "전체" 탭 없이 소셜 탭만 */
+const SOCIAL_TABS = [
+  { id: "naver",     label: "네이버 블로그" },
+  { id: "youtube",   label: "유튜브" },
+  { id: "instagram", label: "인스타그램" },
 ];
 
 const FALLBACK_POSTS = [
@@ -54,10 +64,125 @@ function formatDate(dateStr) {
   return dateStr.slice(0, 10).replace(/-/g, ".");
 }
 
+function useIsMobile() {
+  const [mobile, setMobile] = useState(
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const handler = (e) => setMobile(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  return mobile;
+}
+
+/* 소셜 소스별 뱃지 색상 */
+const SOURCE_BADGE = {
+  naver:     { bg: "#03C75A", label: "블로그" },
+  youtube:   { bg: "#FF0000", label: "유튜브" },
+  instagram: { bg: "#E1306C", label: "인스타" },
+};
+
+/* 소셜 아이템 썸네일 URL — 네이버는 CDN 핫링크 차단이므로 프록시 경유 */
+function getSocialThumb(item) {
+  const raw = item.thumbnail || item.mediaUrl || null;
+  if (!raw) return null;
+  if (item._source === "naver") {
+    return `/api/social/img-proxy?url=${encodeURIComponent(raw)}`;
+  }
+  return raw;
+}
+
+/* ── 모바일 전용: 이미지 카드형 소셜 아이템 ── */
+function SocialCard({ item }) {
+  const link = item.link || item.permalink || item.url || "#";
+  const title = item.title || item.caption?.split("\n")[0] || "게시물";
+  const thumb = getSocialThumb(item);
+  const badge = SOURCE_BADGE[item._source] || {};
+  const date = formatDate(item.publishedAt || item.pubDate || item.timestamp);
+
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{
+        display: "block",
+        textDecoration: "none",
+        borderRadius: 10,
+        overflow: "hidden",
+        background: "#fff",
+        border: "1px solid #e8eaef",
+      }}
+    >
+      {thumb ? (
+        <div style={{ width: "100%", aspectRatio: "16/9", overflow: "hidden", background: "#eee", position: "relative" }}>
+          <img
+            src={thumb}
+            alt={title}
+            loading="lazy"
+            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          />
+          {badge.bg && (
+            <span style={{
+              position: "absolute", top: 8, left: 8,
+              background: badge.bg, color: "#fff",
+              fontSize: 10, fontWeight: 700, padding: "3px 8px",
+              borderRadius: 4, letterSpacing: "0.02em",
+            }}>
+              {badge.label}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div style={{ width: "100%", aspectRatio: "16/9", background: "#f0f1f5", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+          <span style={{ fontSize: 28, opacity: 0.3 }}>📄</span>
+          {badge.bg && (
+            <span style={{
+              position: "absolute", top: 8, left: 8,
+              background: badge.bg, color: "#fff",
+              fontSize: 10, fontWeight: 700, padding: "3px 8px",
+              borderRadius: 4,
+            }}>
+              {badge.label}
+            </span>
+          )}
+        </div>
+      )}
+      <div style={{ padding: "12px 14px 14px" }}>
+        <p style={{
+          fontSize: 14, fontWeight: 600, color: "#1a1a2e",
+          lineHeight: 1.45, margin: 0,
+          display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
+        }}>
+          {title}
+        </p>
+        {date && (
+          <span style={{ fontSize: 11, color: "#adb5bd", marginTop: 6, display: "block" }}>
+            {date}
+          </span>
+        )}
+      </div>
+    </a>
+  );
+}
+
 export default function HomeNewsSection() {
   const [posts, setPosts] = useState(FALLBACK_POSTS);
-  const [activeTab, setActiveTab] = useState("construction_realestate");
+  const [activeTab, setActiveTab] = useState("all");
+  const [socialPosts, setSocialPosts] = useState([]);
+  const [socialLoading, setSocialLoading] = useState(false);
+  const isMobile = useIsMobile();
 
+  /* 모바일에서 소셜 탭 첫번째(naver)를 기본값으로 */
+  useEffect(() => {
+    if (isMobile && activeTab === "all") {
+      setActiveTab("naver");
+    }
+  }, [isMobile]);
+
+  /* 블로그 데이터 로드 (데스크톱용) */
   useEffect(() => {
     let cancelled = false;
     api.get("/blog?limit=12")
@@ -71,7 +196,41 @@ export default function HomeNewsSection() {
     return () => { cancelled = true; };
   }, []);
 
-  const filteredPosts = posts.filter((p) => p.category === activeTab).slice(0, 5);
+  /* 소셜 데이터 로드 (모바일용) */
+  useEffect(() => {
+    if (!isMobile) return;
+    let cancelled = false;
+    setSocialLoading(true);
+    const toArray = (res) => Array.isArray(res) ? res : (res.data || []);
+    Promise.all([
+      api.get("/social/naver-blog").catch(() => []),
+      api.get("/social/youtube").catch(() => []),
+      api.get("/social/instagram").catch(() => []),
+    ]).then(([naver, youtube, insta]) => {
+      if (cancelled) return;
+      const naverItems = toArray(naver).map((item) => ({ ...item, _source: "naver" }));
+      const ytItems = toArray(youtube).map((item) => ({ ...item, _source: "youtube" }));
+      const instaItems = toArray(insta).map((item) => ({ ...item, _source: "instagram" }));
+      const all = [...naverItems, ...ytItems, ...instaItems].sort(
+        (a, b) => new Date(b.publishedAt || b.pubDate || b.timestamp || 0) - new Date(a.publishedAt || a.pubDate || a.timestamp || 0)
+      );
+      setSocialPosts(all);
+      setSocialLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [isMobile]);
+
+  const tabs = isMobile ? SOCIAL_TABS : BLOG_TABS;
+
+  /* 모바일: 소셜 탭 필터링 */
+  const filteredSocialPosts = socialPosts.filter((p) => p._source === activeTab).slice(0, 6);
+
+  /* 데스크톱: 블로그 카테고리 필터링 */
+  const filteredPosts = activeTab === "all"
+    ? posts.slice(0, 5)
+    : posts.filter((p) => p.category === activeTab).slice(0, 5);
+
+  const displayPosts = isMobile ? filteredSocialPosts : filteredPosts;
 
   return (
     <section className="hp-section" style={{ background: "#f2f4f8" }}>
@@ -199,7 +358,7 @@ export default function HomeNewsSection() {
                 </h3>
               </div>
               <div className="hp-news-tab-bar" style={{ display: "flex", gap: 8 }}>
-                {TABS.map((tab) => {
+                {tabs.map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (
                     <button
@@ -233,11 +392,28 @@ export default function HomeNewsSection() {
 
             {/* 기사 목록 */}
             <div style={{ flex: 1 }}>
-              {filteredPosts.length === 0 ? (
+              {(isMobile && socialLoading) ? (
+                <p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "#aaa" }}>
+                  불러오는 중…
+                </p>
+              ) : displayPosts.length === 0 ? (
                 <p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "#ccc" }}>
                   게시된 글이 없습니다.
                 </p>
+              ) : isMobile ? (
+                /* ── 모바일: 이미지 카드 그리드 ── */
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: 12,
+                  paddingTop: 12,
+                }}>
+                  {displayPosts.map((item, idx) => (
+                    <SocialCard key={item.id || item.videoId || idx} item={item} />
+                  ))}
+                </div>
               ) : (
+                /* ── 데스크톱: 텍스트 목록 (기존과 동일) ── */
                 filteredPosts.map((post, idx) => (
                   <Link
                     key={post.id}
@@ -256,13 +432,10 @@ export default function HomeNewsSection() {
                     onMouseEnter={(e) => { e.currentTarget.style.background = "#fafbfc"; e.currentTarget.style.paddingLeft = "18px"; }}
                     onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.paddingLeft = "10px"; }}
                   >
-                    {/* 날짜 */}
                     <span style={{ fontSize: 12.5, color: "#adb5bd", flexShrink: 0, letterSpacing: "0.01em", minWidth: 80 }}>
                       {formatDate(post.publishedAt || post.createdAt)}
                     </span>
-                    {/* 골드 구분 점 */}
                     <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--accent-gold)", flexShrink: 0, opacity: 0.7 }} />
-                    {/* 제목 */}
                     <span
                       className="hp-news-post-title"
                       style={{
