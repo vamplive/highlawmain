@@ -148,7 +148,7 @@ export default function PortalLayout() {
   }, [showNotifPanel]);
 
   // ─ 현재 경로 기반 그룹 활성 여부 — 조건부 return 전에 계산해야 hooks 순서가 유지됨
-  const SYSTEM_PATHS_LOCAL = ["/portal/profile", "/portal/lectures", "/portal/approvals", "/portal/ai-settings"];
+  const SYSTEM_PATHS_LOCAL = ["/portal/profile", "/portal/lectures", "/portal/approvals", "/portal/ai-settings", "/portal/lawyers"];
   const CLIENT_PATHS_LOCAL = ["/portal/clients", "/portal/messages", "/portal/contract-admin", "/portal/receipts", "/portal/reviews", "/portal/bookings"];
   const isBlogActiveEarly = location.pathname.startsWith("/portal/blog") || location.pathname.startsWith("/portal/editor");
   const isSystemActiveEarly = SYSTEM_PATHS_LOCAL.some(p => location.pathname.startsWith(p));
@@ -516,6 +516,7 @@ export default function PortalLayout() {
               >
                 {[
                   { to: "/portal/profile",     icon: <User size={14} />,     label: "프로필 설정" },
+                  { to: "/portal/lawyers",     icon: <Users size={14} />,    label: "구성원 관리" },
                   { to: "/portal/lectures",    icon: <Video size={14} />,    label: "강의" },
                   { to: "/portal/approvals",   icon: <FileText size={14} />, label: "전자결재 시스템" },
                   { to: "/portal/ai-settings", icon: <Bot size={14} />,      label: "AI 연동 설정" },

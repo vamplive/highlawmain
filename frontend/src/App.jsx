@@ -137,6 +137,7 @@ const PortalAiSettings = lazy(() => import("./pages/portal/PortalAiSettings"));
 const PortalBookings = lazy(() => import("./pages/portal/PortalBookings"));
 const PortalClients = lazy(() => import("./pages/portal/PortalClients"));
 const PortalBlog = lazy(() => import("./pages/portal/PortalBlog"));
+const PortalLawyers = lazy(() => import("./pages/portal/PortalLawyers"));
 const AdminOrganization = lazy(() => import("./pages/admin/organization/AdminOrganization"));
 
 /** 지연 로딩 컴포넌트를 Suspense로 감싸는 헬퍼 */
@@ -389,6 +390,7 @@ export default function App() {
           <Route path="ai-settings" element={<LazyRoute><PortalAiSettings /></LazyRoute>} />
           <Route path="bookings" element={<LazyRoute><PortalBookings /></LazyRoute>} />
           <Route path="clients" element={<LazyRoute><PortalClients /></LazyRoute>} />
+          <Route path="lawyers" element={<LazyRoute><PortalLawyers /></LazyRoute>} />
           {/* 계약서 관리 (직원/변호사용) — 포털로 이전 */}
           <Route path="contract-admin" element={<LazyRoute><AdminContracts /></LazyRoute>} />
           <Route path="contract-admin/new-settlement" element={<LazyRoute><AdminSettlementNew /></LazyRoute>} />
