@@ -1,63 +1,15 @@
-/** 홈 소식 섹션 — 섹션 헤더 + 좌측 CTA 카드 + 우측 탭별 기사 목록
- *  모바일: 소셜 탭(네이버 블로그/유튜브/인스타그램) — 이미지 카드
- *  데스크톱: 블로그 카테고리 탭(전체/하이로 뉴스/판례 분석/법률 가이드) */
+/** 홈 소식 섹션 — 좌측 CTA 카드 + 우측 소셜 탭(네이버/유튜브/인스타그램) */
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../utils/api";
 import { KAKAO_CHANNEL_CHAT } from "../../utils/kakaoChannel";
 
-const BLOG_TABS = [
-  { id: "all",                     label: "전체" },
-  { id: "construction_realestate", label: "하이로 뉴스" },
-  { id: "case_analysis",           label: "판례 분석" },
-  { id: "law_guide",               label: "법률 가이드" },
-];
-
-/* 모바일: "전체" 탭 없이 소셜 탭만 */
 const SOCIAL_TABS = [
   { id: "naver",     label: "네이버 블로그" },
   { id: "youtube",   label: "유튜브" },
   { id: "instagram", label: "인스타그램" },
 ];
 
-const FALLBACK_POSTS = [
-  {
-    id: "fb-1", slug: "highlaw-serious-accident",
-    category: "construction_realestate",
-    title: "법무법인 하이로, 중대재해 컴플라이언스 전담 지원 센터 출범",
-    publishedAt: "2026-05-15T00:00:00.000Z",
-  },
-  {
-    id: "fb-2", slug: "highlaw-military-defense",
-    category: "construction_realestate",
-    title: "방산·군사건 전문팀 신설, 국가안보 관련 법률 서비스 강화",
-    publishedAt: "2026-04-20T00:00:00.000Z",
-  },
-  {
-    id: "fb-3", slug: "illegal-dispatch-precedents",
-    category: "case_analysis",
-    title: "불법파견 소송에서의 주요 쟁점과 실무 요령",
-    publishedAt: "2026-05-28T00:00:00.000Z",
-  },
-  {
-    id: "fb-4", slug: "serious-accident-case-review",
-    category: "case_analysis",
-    title: "중대재해처벌법 첫 유죄 판결 분석 — 실형 기준과 시사점",
-    publishedAt: "2026-05-10T00:00:00.000Z",
-  },
-  {
-    id: "fb-5", slug: "game-fraud-legal-guide",
-    category: "law_guide",
-    title: "게임 아이템 및 계정 사기 형사고소 시 주의사항",
-    publishedAt: "2026-05-20T00:00:00.000Z",
-  },
-  {
-    id: "fb-6", slug: "labor-dispute-guide",
-    category: "law_guide",
-    title: "부당해고 구제신청부터 손해배상까지 — 노동분쟁 단계별 대응",
-    publishedAt: "2026-04-15T00:00:00.000Z",
-  },
-];
 
 function formatDate(dateStr) {
   if (!dateStr) return "";
@@ -169,36 +121,13 @@ function SocialCard({ item }) {
 }
 
 export default function HomeNewsSection() {
-  const [posts, setPosts] = useState(FALLBACK_POSTS);
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("naver");
   const [socialPosts, setSocialPosts] = useState([]);
-  const [socialLoading, setSocialLoading] = useState(false);
+  const [socialLoading, setSocialLoading] = useState(true);
   const isMobile = useIsMobile();
 
-  /* 모바일에서 소셜 탭 첫번째(naver)를 기본값으로 */
+  /* 소셜 데이터 로드 (데스크톱 + 모바일 공통) */
   useEffect(() => {
-    if (isMobile && activeTab === "all") {
-      setActiveTab("naver");
-    }
-  }, [isMobile]);
-
-  /* 블로그 데이터 로드 (데스크톱용) */
-  useEffect(() => {
-    let cancelled = false;
-    api.get("/blog?limit=12")
-      .then((res) => {
-        if (cancelled) return;
-        const rows = res.data || [];
-        if (rows.length > 0) setPosts(rows);
-        else setPosts(FALLBACK_POSTS);
-      })
-      .catch(() => { if (!cancelled) setPosts(FALLBACK_POSTS); });
-    return () => { cancelled = true; };
-  }, []);
-
-  /* 소셜 데이터 로드 (모바일용) */
-  useEffect(() => {
-    if (!isMobile) return;
     let cancelled = false;
     setSocialLoading(true);
     const toArray = (res) => Array.isArray(res) ? res : (res.data || []);
@@ -218,19 +147,10 @@ export default function HomeNewsSection() {
       setSocialLoading(false);
     });
     return () => { cancelled = true; };
-  }, [isMobile]);
+  }, []);
 
-  const tabs = isMobile ? SOCIAL_TABS : BLOG_TABS;
-
-  /* 모바일: 소셜 탭 필터링 */
-  const filteredSocialPosts = socialPosts.filter((p) => p._source === activeTab).slice(0, 6);
-
-  /* 데스크톱: 블로그 카테고리 필터링 */
-  const filteredPosts = activeTab === "all"
-    ? posts.slice(0, 5)
-    : posts.filter((p) => p.category === activeTab).slice(0, 5);
-
-  const displayPosts = isMobile ? filteredSocialPosts : filteredPosts;
+  const tabs = SOCIAL_TABS;
+  const displayPosts = socialPosts.filter((p) => p._source === activeTab).slice(0, 6);
 
   return (
     <section className="hp-section" style={{ background: "#f2f4f8" }}>
@@ -354,7 +274,7 @@ export default function HomeNewsSection() {
                   LATEST
                 </span>
                 <h3 style={{ fontSize: 22, fontWeight: 700, color: "#0b0e14", margin: 0, letterSpacing: "-0.02em" }}>
-                  소식과 자료
+                  하이로 소식
                 </h3>
               </div>
               <div className="hp-news-tab-bar" style={{ display: "flex", gap: 8 }}>
@@ -392,7 +312,7 @@ export default function HomeNewsSection() {
 
             {/* 기사 목록 */}
             <div style={{ flex: 1 }}>
-              {(isMobile && socialLoading) ? (
+              {socialLoading ? (
                 <p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "#aaa" }}>
                   불러오는 중…
                 </p>
@@ -400,60 +320,17 @@ export default function HomeNewsSection() {
                 <p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "#ccc" }}>
                   게시된 글이 없습니다.
                 </p>
-              ) : isMobile ? (
-                /* ── 모바일: 이미지 카드 그리드 ── */
+              ) : (
                 <div style={{
                   display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 12,
+                  gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(3, 1fr)",
+                  gap: isMobile ? 12 : 16,
                   paddingTop: 12,
                 }}>
                   {displayPosts.map((item, idx) => (
                     <SocialCard key={item.id || item.videoId || idx} item={item} />
                   ))}
                 </div>
-              ) : (
-                /* ── 데스크톱: 텍스트 목록 (기존과 동일) ── */
-                filteredPosts.map((post, idx) => (
-                  <Link
-                    key={post.id}
-                    to={`/blog/${post.slug}`}
-                    className="hp-news-post-item"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 16,
-                      padding: "16px 10px",
-                      borderBottom: idx < filteredPosts.length - 1 ? "1px solid #f0f0f4" : "none",
-                      textDecoration: "none",
-                      borderRadius: 4,
-                      transition: "background 0.15s, padding-left 0.15s",
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = "#fafbfc"; e.currentTarget.style.paddingLeft = "18px"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.paddingLeft = "10px"; }}
-                  >
-                    <span style={{ fontSize: 12.5, color: "#adb5bd", flexShrink: 0, letterSpacing: "0.01em", minWidth: 80 }}>
-                      {formatDate(post.publishedAt || post.createdAt)}
-                    </span>
-                    <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--accent-gold)", flexShrink: 0, opacity: 0.7 }} />
-                    <span
-                      className="hp-news-post-title"
-                      style={{
-                        fontSize: 16,
-                        color: "#1a1a2e",
-                        lineHeight: 1.45,
-                        fontWeight: 400,
-                        flex: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        letterSpacing: "-0.01em",
-                      }}
-                    >
-                      {post.title}
-                    </span>
-                  </Link>
-                ))
               )}
             </div>
 
