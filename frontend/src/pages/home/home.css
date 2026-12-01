@@ -473,6 +473,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .hp-credential-membership {
+    color: rgba(255,255,255,0.55);
+    font-style: italic;
+  }
 
   /* 모바일: 카드 이미지를 풀와이드로 + 어둡게 */
   .hp-people-carousel .hp-lawyer-card-img {

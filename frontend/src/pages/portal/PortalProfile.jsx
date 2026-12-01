@@ -19,6 +19,25 @@ import {
   Lock,
 } from "lucide-react";
 import { showToast } from "../../utils/showToast";
+import { Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+
+function parseCareerArray(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) return p; } catch {}
+    return raw.split("\n").map((s) => s.trim()).filter(Boolean).map((line) => {
+      if (line.startsWith("現)")) return { period: "現", title: line.replace(/^現\)\s*/, "") };
+      if (line.startsWith("前)")) return { period: "前", title: line.replace(/^前\)\s*/, "") };
+      return { period: "前", title: line };
+    });
+  }
+  return [];
+}
+
+function serializeCareer(arr) {
+  return JSON.stringify(arr.filter((r) => r.title?.trim()));
+}
 
 const POSITION_OPTIONS = [
   "대표변호사",
@@ -40,7 +59,7 @@ const EMPTY_FORM = {
   position: "변호사", team: "",
   photoUrl: "",
   tagline: "", email: "", phone: "", blogUrl: "",
-  education: "", career: "", qualifications: "",
+  education: "", career: [], qualifications: "",
   specialties: "", introduction: "", consultHours: "",
   publications: "", books: "", media: "", columns: "",
   cases: "", memberships: "",
@@ -130,7 +149,7 @@ export default function PortalProfile() {
     phone: prof.phone || "",
     blogUrl: prof.blogUrl || "",
     education: prof.education || "",
-    career: prof.career || "",
+    career: parseCareerArray(prof.career),
     qualifications: prof.qualifications || "",
     specialties: prof.specialties || "",
     introduction: prof.introduction || "",
@@ -185,11 +204,12 @@ export default function PortalProfile() {
 
     setSaving(true);
     try {
+      const payload = { ...form, career: serializeCareer(form.career) };
       if (profileExists) {
-        await portalApi.put("/lawyers/my-profile", form);
+        await portalApi.put("/lawyers/my-profile", payload);
         showToast("프로필이 수정되었습니다", "success");
       } else {
-        await portalApi.post("/lawyers/my-profile", form);
+        await portalApi.post("/lawyers/my-profile", payload);
         showToast("프로필이 등록되었습니다", "success");
         setProfileExists(true);
       }
@@ -396,8 +416,43 @@ export default function PortalProfile() {
                   <textarea style={{ ...fieldStyle, height: 110, resize: "vertical" }} value={form.education} onChange={field("education")} placeholder={"서울대학교 법과대학 졸업\n미국 NYU 로스쿨 LL.M 수료"} />
                 </div>
                 <div>
-                  <label style={labelStyle}>경력 (한 줄에 하나씩)</label>
-                  <textarea style={{ ...fieldStyle, height: 140, resize: "vertical" }} value={form.career} onChange={field("career")} placeholder={"제50회 사법시험 합격\n사법연수원 제40기 수료\n서울중앙지방검찰청 검사"} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <label style={{ ...labelStyle, margin: 0 }}>경력 (前/現 구분)</label>
+                    <button type="button" onClick={() => setForm((p) => ({ ...p, career: [...p.career, { period: "前", title: "", detail: "" }] }))}
+                      style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 12px", fontSize: 12, fontWeight: 600, background: "#fff", color: T.accent, border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer" }}>
+                      <Plus size={12} /> 항목 추가
+                    </button>
+                  </div>
+                  {form.career.length === 0 ? (
+                    <div style={{ padding: "16px", textAlign: "center", fontSize: 13, color: T.textMuted, background: "#fafafa", border: `1px dashed ${T.border}`, borderRadius: 8 }}>등록된 경력이 없습니다</div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {form.career.map((row, idx) => (
+                        <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center", padding: "8px 10px", background: (row.period === "現" || row.period === "현") ? "rgba(14,165,233,0.06)" : "#fafafa", border: `1px solid ${(row.period === "現" || row.period === "현") ? "rgba(14,165,233,0.25)" : T.border}`, borderRadius: 8 }}>
+                          <select value={(row.period === "現" || row.period === "현") ? "現" : "前"}
+                            onChange={(e) => setForm((p) => { const c = [...p.career]; c[idx] = { ...c[idx], period: e.target.value }; return { ...p, career: c }; })}
+                            style={{ width: 64, padding: "6px 2px", fontSize: 13, fontWeight: 600, border: `1px solid ${T.border}`, borderRadius: 6, background: "#fff", color: (row.period === "現" || row.period === "현") ? T.accent : T.textSec }}>
+                            <option value="現">現</option>
+                            <option value="前">前</option>
+                          </select>
+                          <input type="text" value={row.title || ""} placeholder="경력 내용"
+                            onChange={(e) => setForm((p) => { const c = [...p.career]; c[idx] = { ...c[idx], title: e.target.value }; return { ...p, career: c }; })}
+                            style={{ ...fieldStyle, flex: 1, padding: "6px 8px", fontSize: 13 }} />
+                          <input type="text" value={row.detail || ""} placeholder="부가설명"
+                            onChange={(e) => setForm((p) => { const c = [...p.career]; c[idx] = { ...c[idx], detail: e.target.value }; return { ...p, career: c }; })}
+                            style={{ ...fieldStyle, width: 130, padding: "6px 8px", fontSize: 13 }} />
+                          <div style={{ display: "flex", gap: 2 }}>
+                            <button type="button" disabled={idx === 0} onClick={() => setForm((p) => { const c = [...p.career]; [c[idx - 1], c[idx]] = [c[idx], c[idx - 1]]; return { ...p, career: c }; })}
+                              style={{ width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer", color: T.textMuted, padding: 0 }}><ArrowUp size={11} /></button>
+                            <button type="button" disabled={idx === form.career.length - 1} onClick={() => setForm((p) => { const c = [...p.career]; [c[idx], c[idx + 1]] = [c[idx + 1], c[idx]]; return { ...p, career: c }; })}
+                              style={{ width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer", color: T.textMuted, padding: 0 }}><ArrowDown size={11} /></button>
+                            <button type="button" onClick={() => setForm((p) => ({ ...p, career: p.career.filter((_, i) => i !== idx) }))}
+                              style={{ width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer", color: "#ef4444", padding: 0 }}><Trash2 size={11} /></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label style={labelStyle}>주요 자격</label>

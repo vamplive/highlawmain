@@ -120,10 +120,21 @@ export default function HomePeopleSection({ copy, settings }) {
   );
 }
 
+function parseMembershipList(raw, maxItems = 2) {
+  if (!raw) return [];
+  if (typeof raw === "string") {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) return p.map((s) => typeof s === "string" ? s : (s.title || s.name || "")).filter(Boolean).slice(0, maxItems); } catch {}
+    return raw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, maxItems);
+  }
+  if (Array.isArray(raw)) return raw.map((s) => typeof s === "string" ? s : (s.title || s.name || "")).filter(Boolean).slice(0, maxItems);
+  return [];
+}
+
 function LawyerCard({ lawyer, isMobile }) {
   const specialties = parseSpecialtyList(lawyer.specialties);
   const mobileSpecialties = specialties.slice(0, 3);
   const careerItems = isMobile ? parseCredentialList(lawyer.career, 3, true) : [];
+  const membershipItems = isMobile ? parseMembershipList(lawyer.memberships, 2) : [];
 
   return (
     <Link
@@ -190,11 +201,14 @@ function LawyerCard({ lawyer, isMobile }) {
           </div>
         )}
 
-        {/* 모바일 전용: 경력 미리보기 (3줄) */}
-        {isMobile && careerItems.length > 0 && (
+        {/* 모바일 전용: 現 경력 3개 + 소속위원회/학회 2개 */}
+        {isMobile && (careerItems.length > 0 || membershipItems.length > 0) && (
           <div className="hp-lawyer-credentials">
             {careerItems.map((item, i) => (
-              <span key={i} className="hp-credential-item">{item}</span>
+              <span key={`c${i}`} className="hp-credential-item">{item}</span>
+            ))}
+            {membershipItems.map((item, i) => (
+              <span key={`m${i}`} className="hp-credential-item hp-credential-membership">{item}</span>
             ))}
           </div>
         )}
