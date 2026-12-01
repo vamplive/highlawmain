@@ -54,7 +54,7 @@ function parseCredentialList(raw, maxItems = 3, currentOnly = false) {
 }
 
 export default function HomePeopleSection({ copy, settings }) {
-  const [lawyerList, setLawyerList] = useState(FALLBACK_LAWYERS);
+  const [lawyerList, setLawyerList] = useState(FALLBACK_LAWYERS.filter((l) => l.position === "대표변호사" || l.position === "변호사"));
   const [usingFallback, setUsingFallback] = useState(false);
   const isMobile = useIsMobile();
 
@@ -64,7 +64,7 @@ export default function HomePeopleSection({ copy, settings }) {
       .then((res) => {
         if (cancelled) return;
         const rows = (res.data || []).filter(
-          (l) => l.position === "대표변호사" || l.position === "변호사" || l.position === "전문위원"
+          (l) => l.position === "대표변호사" || l.position === "변호사"
         );
         setLawyerList(rows.length ? rows : FALLBACK_LAWYERS);
         setUsingFallback(rows.length === 0);

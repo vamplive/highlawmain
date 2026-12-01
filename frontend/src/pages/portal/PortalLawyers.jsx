@@ -17,8 +17,35 @@ const TIMELINE_FIELDS = [
 function parseArray(raw) {
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
-  try { const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch { return []; }
+  if (typeof raw === "string") {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) return p; } catch {}
+    if (raw.includes("\n")) return raw.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (raw.includes(",")) return raw.split(",").map((s) => s.trim()).filter(Boolean);
+    return raw.trim() ? [raw.trim()] : [];
+  }
+  return [];
 }
+
+function parseStringArray(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === "string") {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) return p.map(String).filter(Boolean); } catch {}
+    if (raw.includes("\n")) return raw.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (raw.includes(",")) return raw.split(",").map((s) => s.trim()).filter(Boolean);
+    return raw.trim() ? [raw.trim()] : [];
+  }
+  return [];
+}
+
+const ACTIVITY_FIELDS = [
+  { key: "publications", label: "학술 발표 / 논문", placeholder: "예: 건설 하도급법 연구 (2023)" },
+  { key: "books", label: "저서", placeholder: "예: 부동산 거래의 실무 (2022)" },
+  { key: "media", label: "언론 보도 / 방송", placeholder: "예: KBS 뉴스 출연 (2024)" },
+  { key: "columns", label: "기고 칼럼", placeholder: "예: 법률신문 기고 (2023)" },
+  { key: "cases", label: "주요 수행 사건", placeholder: "예: 공사대금 청구 소송 승소" },
+  { key: "memberships", label: "소속 협회 / 사회 활동", placeholder: "예: 대한변호사협회 건설전문변호사 등록" },
+];
 
 export default function PortalLawyers() {
   const [lawyers, setLawyers] = useState([]);
@@ -41,10 +68,26 @@ export default function PortalLawyers() {
           education: parseArray(l.education),
           specialties: parseArray(l.specialties),
           qualifications: parseArray(l.qualifications),
+          publications: parseStringArray(l.publications),
+          books: parseStringArray(l.books),
+          media: parseStringArray(l.media),
+          columns: parseStringArray(l.columns),
+          cases: parseStringArray(l.cases),
+          memberships: parseStringArray(l.memberships),
         }));
         setLawyers(list);
         const forms = {};
-        list.forEach((l) => { forms[l.id] = { career: [...l.career] }; });
+        list.forEach((l) => {
+          forms[l.id] = {
+            career: [...l.career],
+            publications: [...l.publications],
+            books: [...l.books],
+            media: [...l.media],
+            columns: [...l.columns],
+            cases: [...l.cases],
+            memberships: [...l.memberships],
+          };
+        });
         setEditForms(forms);
       } catch { showToast("구성원 목록을 불러오지 못했습니다", "error"); }
       setLoading(false);
@@ -91,11 +134,13 @@ export default function PortalLawyers() {
     setSavingId(lawyerId);
     try {
       const form = editForms[lawyerId];
-      await portalApi.put(`/lawyers/admin/${lawyerId}`, {
-        career: JSON.stringify(form.career || []),
+      const payload = { career: JSON.stringify(form.career || []) };
+      ACTIVITY_FIELDS.forEach(({ key }) => {
+        payload[key] = JSON.stringify((form[key] || []).filter((s) => s.trim()));
       });
+      await portalApi.put(`/lawyers/admin/${lawyerId}`, payload);
       setLawyers((prev) =>
-        prev.map((l) => l.id === lawyerId ? { ...l, career: form.career } : l)
+        prev.map((l) => l.id === lawyerId ? { ...l, career: form.career, ...ACTIVITY_FIELDS.reduce((acc, { key }) => ({ ...acc, [key]: form[key] }), {}) } : l)
       );
       showToast("저장되었습니다");
     } catch (err) {
@@ -241,8 +286,43 @@ export default function PortalLawyers() {
                     </div>
                   )}
 
+                  {/* 활동 & 이력 */}
+                  {ACTIVITY_FIELDS.map(({ key, label, placeholder }) => {
+                    const items = form[key] || [];
+                    return (
+                      <div key={key} style={{ marginTop: 20 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: T.text }}>{label}</div>
+                          <button onClick={() => setEditForms((prev) => ({ ...prev, [lawyer.id]: { ...prev[lawyer.id], [key]: [...items, ""] } }))}
+                            style={addBtnStyle}><Plus size={13} /> 항목 추가</button>
+                        </div>
+                        {items.length === 0 ? (
+                          <div style={emptyStyle}>등록된 항목이 없습니다</div>
+                        ) : (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                            {items.map((item, idx) => (
+                              <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center", padding: "8px 10px", background: "#fafafa", border: `1px solid ${T.border}`, borderRadius: 8 }}>
+                                <input type="text" value={item || ""} placeholder={placeholder}
+                                  onChange={(e) => setEditForms((prev) => { const arr = [...(prev[lawyer.id]?.[key] || [])]; arr[idx] = e.target.value; return { ...prev, [lawyer.id]: { ...prev[lawyer.id], [key]: arr } }; })}
+                                  style={{ ...fieldStyle, flex: 1, padding: "7px 10px", fontSize: 13 }} />
+                                <div style={{ display: "flex", gap: 2 }}>
+                                  <button disabled={idx === 0} onClick={() => setEditForms((prev) => { const arr = [...(prev[lawyer.id]?.[key] || [])]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...prev, [lawyer.id]: { ...prev[lawyer.id], [key]: arr } }; })}
+                                    style={iconBtnStyle}><ArrowUp size={12} /></button>
+                                  <button disabled={idx === items.length - 1} onClick={() => setEditForms((prev) => { const arr = [...(prev[lawyer.id]?.[key] || [])]; [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]]; return { ...prev, [lawyer.id]: { ...prev[lawyer.id], [key]: arr } }; })}
+                                    style={iconBtnStyle}><ArrowDown size={12} /></button>
+                                  <button onClick={() => setEditForms((prev) => ({ ...prev, [lawyer.id]: { ...prev[lawyer.id], [key]: (prev[lawyer.id]?.[key] || []).filter((_, i) => i !== idx) } }))}
+                                    style={{ ...iconBtnStyle, color: "#ef4444" }}><Trash2 size={12} /></button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
                   {/* 저장 */}
-                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 20 }}>
                     <button
                       onClick={() => handleSave(lawyer.id)}
                       disabled={savingId === lawyer.id}
@@ -256,7 +336,7 @@ export default function PortalLawyers() {
                       }}
                     >
                       <Save size={14} />
-                      {savingId === lawyer.id ? "저장 중..." : "경력 저장"}
+                      {savingId === lawyer.id ? "저장 중..." : "저장"}
                     </button>
                   </div>
                 </div>

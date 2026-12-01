@@ -240,7 +240,7 @@ export default function HomeNewsSection() {
         <div className="hp-section-centered">
           <p className="hp-kicker">NEWS &amp; INSIGHT</p>
           <h2 className="hp-title">
-            하이로 뉴스 &amp; 법률 인사이트
+            하이로 소식
           </h2>
           <p className="hp-copy">
             전문 변호사가 직접 분석한 최신 판례와 특화 분야 법률 정보를 제공합니다.

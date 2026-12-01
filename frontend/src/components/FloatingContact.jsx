@@ -212,21 +212,16 @@ export default function FloatingContact() {
           color: #b8923e;
         }
 
-        /* 모바일 환경 대응 (컴팩트 스케일 및 아래로 이동) */
+        /* 모바일: 플로팅 메뉴 숨기고 하단 고정 바 표시 */
         @media (max-width: 768px) {
           .quick-menu-container {
-            right: 8px;
-            top: auto;
-            bottom: 40px;
-            transform: scale(0.8);
-            transform-origin: bottom right;
+            display: none !important;
           }
-          
+
           /* 모바일에서 챗봇이 열릴 때 퀵메뉴를 깔끔히 페이드아웃하여 겹침 방지 */
           .quick-menu-container.chatbot-active {
             opacity: 0 !important;
             pointer-events: none !important;
-            transform: scale(0.7) translateY(20px) !important;
           }
         }
       `}</style>
@@ -366,6 +361,90 @@ export default function FloatingContact() {
           </Link>
         </div>
       </div>
+
+      {/* ── 모바일 하단 고정 바 ── */}
+      <div className="mobile-bottom-bar">
+        <a href={`tel:${tel}`} className="mobile-bottom-item">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+          </svg>
+          <span>전화</span>
+        </a>
+        <a href={kakaoUrl} target="_blank" rel="noopener noreferrer" className="mobile-bottom-item">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3c-4.97 0-9 3.185-9 7.115 0 2.557 1.707 4.8 4.27 6.054-.188.702-.68 2.531-.777 2.92-.12.484.177.478.372.348.154-.102 2.449-1.664 3.435-2.334A10.15 10.15 0 0012 17.23c4.97 0 9-3.185 9-7.115S16.97 3 12 3z" />
+          </svg>
+          <span>카카오톡</span>
+        </a>
+        {instagramUrl && (
+          <a href={instagramUrl} target="_blank" rel="noopener noreferrer" className="mobile-bottom-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+            <span>인스타그램</span>
+          </a>
+        )}
+        {youtubeUrl && (
+          <a href={youtubeUrl} target="_blank" rel="noopener noreferrer" className="mobile-bottom-item">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.96 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.96-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/>
+              <polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02" fill="currentColor" stroke="none"/>
+            </svg>
+            <span>유튜브</span>
+          </a>
+        )}
+        <Link to="/about/directions" className="mobile-bottom-item">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <span>오시는 길</span>
+        </Link>
+      </div>
+
+      <style>{`
+        .mobile-bottom-bar {
+          display: none;
+        }
+        @media (max-width: 768px) {
+          .mobile-bottom-bar {
+            display: flex;
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            z-index: 9999;
+            background: #0b1f3a;
+            border-top: 1px solid rgba(201,168,76,0.3);
+            justify-content: space-around;
+            align-items: center;
+            padding: 6px 0;
+            padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+          }
+          .mobile-bottom-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            text-decoration: none;
+            color: rgba(255,255,255,0.85);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: -0.02em;
+            padding: 4px 8px;
+            transition: color 0.2s;
+          }
+          .mobile-bottom-item:active {
+            color: #c9a84c;
+          }
+          .mobile-bottom-item svg {
+            color: rgba(255,255,255,0.85);
+          }
+          .mobile-bottom-item:active svg {
+            color: #c9a84c;
+          }
+        }
+      `}</style>
     </>
   );
 }
