@@ -17,17 +17,38 @@ function useIsMobile() {
   return mobile;
 }
 
-/* 학력/경력 데이터에서 최대 N개 항목 추출 (JSON 배열 또는 줄바꿈 텍스트) */
-function parseCredentialList(raw, maxItems = 3) {
+/* 경력 데이터에서 항목 추출 (JSON 배열 또는 줄바꿈 텍스트)
+   currentOnly=true 이면 現 항목만 반환 */
+function parseCredentialList(raw, maxItems = 3, currentOnly = false) {
   if (!raw) return [];
-  let arr = raw;
+
   if (typeof raw === "string") {
+    let arr;
     try { arr = JSON.parse(raw); } catch {
-      return raw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, maxItems);
+      const lines = raw.split("\n").map((s) => s.trim()).filter(Boolean);
+      if (currentOnly) {
+        return lines
+          .filter((l) => l.startsWith("現"))
+          .map((l) => l.replace(/^現\)\s*/, ""))
+          .slice(0, maxItems);
+      }
+      return lines.slice(0, maxItems);
     }
+    if (!Array.isArray(arr)) return [];
+    if (currentOnly) {
+      return arr
+        .filter((item) => item.period === "現" || item.period === "현")
+        .map((item) => item.title || "")
+        .filter(Boolean)
+        .slice(0, maxItems);
+    }
+    return arr.slice(0, maxItems).map((item) =>
+      typeof item === "string" ? item : (item.title || item.period || "")
+    ).filter(Boolean);
   }
-  if (!Array.isArray(arr)) return [];
-  return arr.slice(0, maxItems).map((item) =>
+
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, maxItems).map((item) =>
     typeof item === "string" ? item : (item.title || item.period || "")
   ).filter(Boolean);
 }
@@ -102,7 +123,7 @@ export default function HomePeopleSection({ copy, settings }) {
 function LawyerCard({ lawyer, isMobile }) {
   const specialties = parseSpecialtyList(lawyer.specialties);
   const mobileSpecialties = specialties.slice(0, 3);
-  const careerItems = isMobile ? parseCredentialList(lawyer.career, 3) : [];
+  const careerItems = isMobile ? parseCredentialList(lawyer.career, 3, true) : [];
 
   return (
     <Link
